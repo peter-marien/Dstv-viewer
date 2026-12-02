@@ -85,9 +85,10 @@ appear in the geometry rather than being drawn on top of a rectangular block.
 
 When a face has no `AK` contour, its outline is built from the `ST` header cut
 angles instead (web start/end, flange start/end), treating each end as one plane
-cut. A positive angle shortens the part at web y = 0 and flange y = 0, with x = 0
-at the outermost point. If your files lean the other way, flip the sign in
-`headerCutOutlines` in `src/dstv.js`.
+cut. Angles are positive counter-clockwise, the web angle in the front view and the
+flange angle in the bottom view, as the DSTV standard draws them: a positive start
+angle and a negative end angle both shorten the part at web y = 0 / flange y = 0.
+x = 0 is the outermost point. See `headerCutOutlines` in `src/dstv.js`.
 
 The sidebar note under the angles says which source was used.
 
@@ -117,8 +118,6 @@ outside the part. Markings render mint.
   hole loop in `src/Viewport.jsx`.
 - Only open profiles (`I`, `U`, `H`, `M`, `C`) get flanges. Plates, tubes and
   angles render as the web plate alone.
-- The header saw-angle sign convention is checked against real files only for a
-  positive web start cut. Flange and end cuts follow the same rule by assumption.
 - The orbit stops just short of looking straight up, so markings on the underside
   of the bottom flange are only visible at a shallow angle.
 - Markings and `SI` lines are not selectable; only holes are linked between the

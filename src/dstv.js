@@ -248,9 +248,10 @@ export function rect(x0, y0, x1, y1) {
  * Outlines of the web (v) and flanges (o, u) cut by the ST header saw angles.
  *
  * Each end is treated as one plane cut. The web angle tilts the cut over the
- * profile height, the flange angle over the flange width. A positive angle
- * shortens the part at web y = 0 and flange y = 0; x = 0 stays at the
- * outermost point of the part, which is how hole positions are measured.
+ * profile height, the flange angle over the flange width. Angles are positive
+ * counter-clockwise, so a positive start angle and a negative end angle both
+ * shorten the part at web y = 0 and flange y = 0; x = 0 stays at the outermost
+ * point of the part, which is how hole positions are measured.
  */
 export function headerCutOutlines(header) {
   const { length: L, height: H, width: W } = header;
@@ -263,7 +264,7 @@ export function headerCutOutlines(header) {
     return (y, z) => raw(y, z) - min;
   };
   const sb = plane(header.webStartCut, header.flangeStartCut);
-  const eb = plane(header.webEndCut, header.flangeEndCut);
+  const eb = plane(-header.webEndCut, -header.flangeEndCut);
   const s = (y, z) => sb(y, z);
   const e = (y, z) => L - eb(y, z);
   const flange = (y) => [
