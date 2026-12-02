@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import * as THREE from "three";
-import { polygonArea, rect, endCutAngles, PALETTE as C } from "./dstv.js";
+import { rect, PALETTE as C } from "./dstv.js";
+import { sectionOf, headerCuts, plateOutline, outerContour, sawAngles } from "./section.js";
 
 /* ------------------------------------------------------------------ */
 /*  Shape helpers                                                      */
@@ -19,6 +20,25 @@ function shapeFrom(pts, holes) {
     s.holes.push(p);
   });
   return s;
+}
+
+/** The whole section swept along x, with both ends moved onto the cut planes. */
+function sweptSection(section, cuts, length) {
+  // rotateY turns shape x into -z and the extrusion depth into x
+  const flat = (pts) => pts.map((p) => ({ x: -p.z, y: p.y }));
+  const geo = new THREE.ExtrudeGeometry(
+    shapeFrom(flat(section.outer), section.inner ? [flat(section.inner)] : []),
+    { depth: length, bevelEnabled: false }
+  );
+  geo.rotateY(Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const cut = pos.getX(i) < length / 2 ? cuts.start : cuts.end;
+    pos.setX(i, cut(pos.getY(i), pos.getZ(i)));
+  }
+  geo.translate(0, 0, -section.sizeZ / 2);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /** Slot outline centred on the origin, long axis along +X. */
@@ -249,7 +269,12 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
     const s = stateRef.current;
     if (!ready || !s.root || !model) return;
     const { header, holes, contours } = model;
-    const { length: L, height: H, width: W, flangeThk: TF, webThk: TW } = header;
+    const { length: L } = header;
+    const section = sectionOf(header);
+    const cuts = headerCuts(header, section);
+    // extents of the section, which for a tee are not the header height and width
+    const { sizeY: H, sizeZ: W } = section;
+    const plateFor = (face) => section.plates.find((p) => p.faces.includes(face));
 
     while (s.root.children.length) {
       const c = s.root.children.pop();
@@ -266,46 +291,42 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
     });
     const edgeMat = new THREE.LineBasicMaterial({ color: 0x2c4f6e });
 
-    const byFace = {};
-    contours.forEach((c) => { (byFace[c.face] = byFace[c.face] || []).push(c); });
-
-    const outlineFor = (face, fallback) => {
-      const list = (byFace[face] || []).filter((c) => c.kind === "AK");
-      if (!list.length) return { outer: fallback, holes: [] };
-      const sorted = [...list].sort((a, b) => polygonArea(b.pts) - polygonArea(a.pts));
-      const cutouts = sorted.slice(1).map((c) => c.pts)
-        .concat((byFace[face] || []).filter((c) => c.kind === "IK").map((c) => c.pts));
-      return { outer: sorted[0].pts, holes: cutouts };
-    };
-
-    // The flange transform below maps flange y to z = W/2 - y, while holes use
-    // z = y - W/2. Mirror flange outlines so contours and holes agree.
-    const mirrorFlange = (outline) => {
-      const flip = (pts) => pts.map((p) => ({ x: p.x, y: W - p.y }));
-      return { outer: flip(outline.outer), holes: outline.holes.map(flip) };
-    };
-
-    const plate = (outline, transform) => {
-      const geo = new THREE.ExtrudeGeometry(shapeFrom(outline.outer, outline.holes), {
-        depth: transform.depth, bevelEnabled: false, curveSegments: 24,
-      });
-      transform.apply(geo);
+    const addSteel = (geo) => {
       s.root.add(new THREE.Mesh(geo, steelMat));
       s.root.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), edgeMat));
     };
 
-    const web = outlineFor("v", rect(0, 0, L, H));
-    plate(web, { depth: TW, apply: (g) => g.translate(0, 0, -TW / 2) });
-
-    const isOpen = ["I", "U", "H", "M", "C"].includes(header.profileCode);
-    if (isOpen) {
-      plate(mirrorFlange(outlineFor("o", rect(0, 0, L, W))), {
-        depth: TF,
-        apply: (g) => { g.rotateX(-Math.PI / 2); g.translate(0, H - TF, W / 2); },
+    const addPlate = ({ axis, from, to }, outer, cutouts) => {
+      // the rotation for o/u plates maps contour y to -z; mirror it first so
+      // that contour y = 0 lies at the back, where hole positions start
+      const map = axis === "z" ? (pts) => pts : (pts) => pts.map((p) => ({ x: p.x, y: W - p.y }));
+      const geo = new THREE.ExtrudeGeometry(shapeFrom(map(outer), cutouts.map(map)), {
+        depth: to - from, bevelEnabled: false, curveSegments: 24,
       });
-      plate(mirrorFlange(outlineFor("u", rect(0, 0, L, W))), {
-        depth: TF,
-        apply: (g) => { g.rotateX(-Math.PI / 2); g.translate(0, 0, W / 2); },
+      if (axis === "z") geo.translate(0, 0, from - W / 2);
+      else { geo.rotateX(-Math.PI / 2); geo.translate(0, from, W / 2); }
+      addSteel(geo);
+    };
+
+    if (!section.flat || !contours.length) {
+      addSteel(sweptSection(section, cuts, L));
+    } else {
+      // contours describe the part face by face, so build it plate by plate
+      const outlineOf = (plate) =>
+        outerContour(contours, plate.faces)?.pts || plateOutline(plate, section, cuts);
+      section.plates.forEach((plate) => {
+        const ak = outerContour(contours, plate.faces);
+        const cutouts = contours
+          .filter((c) => (c.kind === "IK" ? plate.faces.includes(c.face) : c !== ak && c.face === ak?.face))
+          .map((c) => c.pts);
+        addPlate(plate, outlineOf(plate), cutouts);
+      });
+      // lips have no face of their own; they follow the free edge of the flange
+      section.lips.forEach((lip) => {
+        const edge = outlineOf(plateFor(lip.along)).filter((p) => Math.abs(p.y - W) < 1).map((p) => p.x);
+        if (edge.length < 2) return;
+        addPlate({ axis: "z", from: lip.from, to: lip.to },
+          rect(Math.min(...edge), lip.y0, Math.max(...edge), lip.y1), []);
       });
     }
 
@@ -321,8 +342,11 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
 
     holes.forEach((hole) => {
       const onWeb = hole.face === "v" || hole.face === "h";
-      const thk = onWeb ? TW : TF;
-      const over = thk * 1.6;
+      // a face without a wall of its own (the edge of a sheet) gets a short stub
+      const wall = plateFor(hole.face) ||
+        (hole.face === "o" ? { from: H - 10, to: H } : { from: 0, to: 10 });
+      const mid = (wall.from + wall.to) / 2;
+      const over = (wall.to - wall.from) * 1.6;
       let geo;
 
       if (hole.slotted) {
@@ -338,11 +362,10 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
       }
 
       if (onWeb) {
-        geo.translate(hole.x, hole.y, 0);
+        geo.translate(hole.x, hole.y, mid - W / 2);
       } else {
         geo.rotateX(-Math.PI / 2);
-        const yPos = hole.face === "o" ? H - TF / 2 : TF / 2;
-        geo.translate(hole.x, yPos, hole.y - W / 2);
+        geo.translate(hole.x, mid, hole.y - W / 2);
       }
 
       const mesh = new THREE.Mesh(geo, hole.slotted ? slotMat : holeMat);
@@ -354,11 +377,18 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
 
     /* --- SI markings, drawn on the outside of their face --- */
     const eps = 0.4;
+    const surface = (face, size) => {
+      const far = face === "v" || face === "o";
+      const wall = plateFor(face) || { from: 0, to: size };
+      return far ? wall.to + eps : wall.from - eps;
+    };
+    const zv = surface("v", W) - W / 2, zh = surface("h", W) - W / 2;
+    const yo = surface("o", H), yu = surface("u", H);
     const faceFrame = {
-      v: { at: (x, y) => new THREE.Vector3(x, y, TW / 2 + eps), ey: new THREE.Vector3(0, 1, 0), n: new THREE.Vector3(0, 0, 1) },
-      h: { at: (x, y) => new THREE.Vector3(x, y, -TW / 2 - eps), ey: new THREE.Vector3(0, 1, 0), n: new THREE.Vector3(0, 0, -1) },
-      o: { at: (x, y) => new THREE.Vector3(x, H + eps, y - W / 2), ey: new THREE.Vector3(0, 0, 1), n: new THREE.Vector3(0, 1, 0) },
-      u: { at: (x, y) => new THREE.Vector3(x, -eps, y - W / 2), ey: new THREE.Vector3(0, 0, 1), n: new THREE.Vector3(0, -1, 0) },
+      v: { at: (x, y) => new THREE.Vector3(x, y, zv), ey: new THREE.Vector3(0, 1, 0), n: new THREE.Vector3(0, 0, 1) },
+      h: { at: (x, y) => new THREE.Vector3(x, y, zh), ey: new THREE.Vector3(0, 1, 0), n: new THREE.Vector3(0, 0, -1) },
+      o: { at: (x, y) => new THREE.Vector3(x, yo, y - W / 2), ey: new THREE.Vector3(0, 0, 1), n: new THREE.Vector3(0, 1, 0) },
+      u: { at: (x, y) => new THREE.Vector3(x, yu, y - W / 2), ey: new THREE.Vector3(0, 0, 1), n: new THREE.Vector3(0, -1, 0) },
     };
     (model.markings || []).forEach((m) => {
       const f = faceFrame[m.face];
@@ -379,13 +409,11 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
     /* --- saw angle callouts and overall dimension --- */
     const labelSize = Math.max(H * 0.14, L * 0.018);
     if (showLabels) {
-      const webCuts = endCutAngles(web.outer, L);
-      const flangeOutline = isOpen ? outlineFor("u", rect(0, 0, L, W)).outer : null;
-      const flangeCuts = flangeOutline ? endCutAngles(flangeOutline, L) : null;
+      const { web: webCuts, flange: flangeCuts } = sawAngles(model);
       const callout = (cut, flangeCut) => {
         const parts = [];
         if (cut.angle >= 0.05) parts.push(`web ${cut.angle.toFixed(1)} deg`);
-        if (flangeCut && flangeCut.angle >= 0.05) parts.push(`flange ${flangeCut.angle.toFixed(1)} deg`);
+        if (flangeCut.angle >= 0.05) parts.push(`flange ${flangeCut.angle.toFixed(1)} deg`);
         const square = parts.length === 0;
         const spr = makeLabel(square ? "90.0 deg square" : parts.join(" / "),
           square ? C.graph : C.chalk, labelSize);
@@ -399,8 +427,8 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
           color: C.chalk, transparent: true, opacity: 0.5,
         })));
       };
-      callout(webCuts.start, flangeCuts?.start);
-      callout(webCuts.end, flangeCuts?.end);
+      callout(webCuts.start, flangeCuts.start);
+      callout(webCuts.end, flangeCuts.end);
 
       const dim = makeLabel(`${L.toFixed(0)} mm`, C.graph, labelSize * 0.9);
       dim.position.set(L / 2, -labelSize * 2.2, 0);

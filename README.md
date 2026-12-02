@@ -63,6 +63,27 @@ Face codes are `v` (web front), `h` (web back), `o` (top flange), `u` (bottom
 flange). A face code appears on the first row of a block and is inherited by the
 rows below it, which is what real post-processor output does.
 
+### Profile shapes
+
+The profile code in the `ST` header selects the cross-section. Positions follow the
+DSTV piece coordinate system (7th edition, July 1998, page 7): contour y on the web
+runs from the bottom to the top face, contour y on a flange from the back to the front.
+
+| Code | Drawn as |
+|---|---|
+| `I` | Web in the middle, two flanges |
+| `U` | Web at the back, flanges pointing to the front |
+| `C` | As `U`, with lips; the header has no lip length, so it is approximated |
+| `L` | One leg at the back, one along the bottom |
+| `T` | Flange at the back, stem pointing to the front; height is read as the stem direction |
+| `M` | Rectangular tube |
+| `RO` / `RU` | Round tube / round bar |
+| `B` | Sheet - height is its width, web thickness its thickness |
+| `SO`, unknown | Bounding box, with a warning |
+
+Without `AK`/`IK` contours the section is drawn as one solid, including the root
+radius. With contours it is built from one plate per face.
+
 ### Holes vs slotted holes
 
 A `BO` row is `face x y diameter depth slotTravel slotWidth slotAngle`. The row is
@@ -88,7 +109,7 @@ angles instead (web start/end, flange start/end), treating each end as one plane
 cut. Angles are positive counter-clockwise, the web angle in the front view and the
 flange angle in the bottom view, as the DSTV standard draws them: a positive start
 angle and a negative end angle both shorten the part at web y = 0 / flange y = 0.
-x = 0 is the outermost point. See `headerCutOutlines` in `src/dstv.js`.
+x = 0 is the outermost point. See `headerCuts` in `src/section.js`.
 
 The sidebar note under the angles says which source was used.
 
@@ -116,8 +137,8 @@ outside the part. Markings render mint.
 - Holes are drawn as coloured solids sitting in the plate, not boolean-subtracted
   bores. Real subtraction needs a CSG pass — `three-bvh-csg` would slot in at the
   hole loop in `src/Viewport.jsx`.
-- Only open profiles (`I`, `U`, `H`, `M`, `C`) get flanges. Plates, tubes and
-  angles render as the web plate alone.
+- Flanges have constant thickness; the taper of UPN and INP flanges is not drawn.
+- Contours on round profiles (`RO`, `RU`) and special profiles (`SO`) are ignored.
 - The orbit stops just short of looking straight up, so markings on the underside
   of the bottom flange are only visible at a shallow angle.
 - Markings and `SI` lines are not selectable; only holes are linked between the
@@ -135,6 +156,7 @@ src/
   Viewport.jsx    three.js scene, geometry build, picking
   SourceTab.jsx   raw file view
   dstv.js         parser and geometry helpers - no React, no three.js
+  section.js      cross-section per profile code, header saw cuts - no React, no three.js
   sample.js       built-in demo part
   index.css       all styling
 ```

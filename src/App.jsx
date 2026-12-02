@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import Viewport from "./Viewport.jsx";
 import SourceTab from "./SourceTab.jsx";
-import { parseDSTV, endCutAngles, rect, FACE_NAMES, PALETTE as C } from "./dstv.js";
+import { parseDSTV, FACE_NAMES, PALETTE as C } from "./dstv.js";
+import { sawAngles } from "./section.js";
 import { SAMPLE } from "./sample.js";
 
 /** Present only when running inside the Electron shell. */
@@ -98,14 +99,8 @@ export default function App() {
   /* --- derived summary --- */
   const roundCount = model.holes.filter((h) => !h.slotted).length;
   const slotCount = model.holes.filter((h) => h.slotted).length;
-  const { length: L, height: H, width: W } = model.header;
-  const outerOf = (face, fallback) =>
-    model.contours.find((c) => c.face === face && c.kind === "AK") || { pts: fallback };
-  const webContour = outerOf("v", rect(0, 0, L, H));
-  const flangeContour = outerOf("u", rect(0, 0, L, W));
-  const webCuts = endCutAngles(webContour.pts, L);
-  const flangeCuts = endCutAngles(flangeContour.pts, L);
-  const cutsFromHeader = Boolean(webContour.fromHeader || flangeContour.fromHeader);
+  const { web: webCuts, flange: flangeCuts } = useMemo(() => sawAngles(model), [model]);
+  const cutsFromHeader = Boolean(webCuts.fromHeader || flangeCuts.fromHeader);
   const fmtCut = (c) => (c.angle < 0.05 ? "square" : `${c.angle.toFixed(1)}°`);
   const sel = model.holes.find((h) => h.id === selected) || null;
 

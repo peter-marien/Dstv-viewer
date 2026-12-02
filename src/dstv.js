@@ -45,6 +45,12 @@ export function toNum(token) {
 
 const PROFILE_CODES = ["I", "L", "U", "B", "RU", "RO", "M", "C", "T", "SO"];
 
+function normalizeProfileCode(raw) {
+  const code = String(raw || "I").toUpperCase();
+  if (code === "H") return "I";
+  return PROFILE_CODES.includes(code) ? code : "SO";
+}
+
 /**
  * ST fields are positional, so an empty field (no drawing number, say) has to
  * keep its place. Falls back to the non-empty lines for files with stray blank
@@ -102,7 +108,7 @@ export function parseDSTV(text) {
     grade: h[4] || "-",
     quantity: toNum(h[5]) || 1,
     profile: h[6] || "UNKNOWN",
-    profileCode: (h[7] || "I").toUpperCase(),
+    profileCode: normalizeProfileCode(h[7]),
     length: toNum(h[8]),
     height: toNum(h[9]),
     width: toNum(h[10]),
@@ -119,9 +125,28 @@ export function parseDSTV(text) {
   if (!st) warnings.push("No ST header block found - using fallback dimensions.");
   if (!header.length) { header.length = 2000; warnings.push("Length missing in ST header; defaulted to 2000 mm."); }
   if (!header.height) { header.height = 300; warnings.push("Profile height missing; defaulted to 300 mm."); }
-  if (!header.width) { header.width = 150; warnings.push("Flange width missing; defaulted to 150 mm."); }
-  if (!header.flangeThk) header.flangeThk = 10;
-  if (!header.webThk) header.webThk = 7;
+  const code = header.profileCode;
+  if (code === "B") {
+    // sheets carry their thickness in the web field and have no flanges
+    header.webThk = header.webThk || header.flangeThk || 10;
+    header.width = 0;
+    header.flangeThk = 0;
+  } else if (code === "RO" || code === "RU") {
+    header.width = header.height;
+    header.webThk = header.webThk || header.flangeThk;
+    if (code === "RO" && !header.webThk) warnings.push("Wall thickness missing; tube drawn solid.");
+  } else {
+    if (!header.width) {
+      header.width = code === "M" ? header.height : 150;
+      warnings.push(`Flange width missing; defaulted to ${header.width} mm.`);
+    }
+    // a file that gives one thickness means it for both (angles, tubes)
+    const { flangeThk: tf, webThk: tw } = header;
+    header.flangeThk = tf || tw || 10;
+    header.webThk = tw || tf || 7;
+  }
+  if (code === "SO") warnings.push("Section shape is not known for this profile code - drawn as its bounding box.");
+  if (code === "C") warnings.push("The ST header has no lip length for C profiles - lips are approximate.");
 
   /* --- BO: holes and slotted holes --- */
   const holes = [];
@@ -179,16 +204,6 @@ export function parseDSTV(text) {
     }
   });
 
-  /* --- header cut angles: synthesize AK outlines for faces that have none --- */
-  const headerAngles = [header.webStartCut, header.webEndCut, header.flangeStartCut, header.flangeEndCut];
-  if (headerAngles.some((a) => Math.abs(a) > 1e-6)) {
-    const synth = headerCutOutlines(header);
-    ["v", "o", "u"].forEach((face) => {
-      if (contours.some((c) => c.face === face && c.kind === "AK")) return;
-      contours.push({ face, kind: "AK", pts: synth[face], line: st ? st.headerLine : 0, fromHeader: true });
-    });
-  }
-
   /* --- SI: markings --- */
   // Row layout: [face] x y [extra...] angle height text
   // Post-processors differ in how many numeric fields sit between y and the
@@ -242,39 +257,6 @@ export function polygonArea(pts) {
 
 export function rect(x0, y0, x1, y1) {
   return [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
-}
-
-/**
- * Outlines of the web (v) and flanges (o, u) cut by the ST header saw angles.
- *
- * Each end is treated as one plane cut. The web angle tilts the cut over the
- * profile height, the flange angle over the flange width. Angles are positive
- * counter-clockwise, so a positive start angle and a negative end angle both
- * shorten the part at web y = 0 and flange y = 0; x = 0 stays at the outermost
- * point of the part, which is how hole positions are measured.
- */
-export function headerCutOutlines(header) {
-  const { length: L, height: H, width: W } = header;
-  const tan = (deg) => (Math.abs(deg) >= 89 ? 0 : Math.tan((deg * Math.PI) / 180));
-  // setback of the cut from the part end at web height y and flange position z
-  const plane = (webDeg, flangeDeg) => {
-    const tw = tan(webDeg), tf = tan(flangeDeg);
-    const raw = (y, z) => tw * (H - y) + tf * (W - z);
-    const min = Math.min(raw(0, 0), raw(0, W), raw(H, 0), raw(H, W));
-    return (y, z) => raw(y, z) - min;
-  };
-  const sb = plane(header.webStartCut, header.flangeStartCut);
-  const eb = plane(-header.webEndCut, -header.flangeEndCut);
-  const s = (y, z) => sb(y, z);
-  const e = (y, z) => L - eb(y, z);
-  const flange = (y) => [
-    { x: s(y, 0), y: 0 }, { x: e(y, 0), y: 0 }, { x: e(y, W), y: W }, { x: s(y, W), y: W },
-  ];
-  return {
-    v: [{ x: s(0, W / 2), y: 0 }, { x: e(0, W / 2), y: 0 }, { x: e(H, W / 2), y: H }, { x: s(H, W / 2), y: H }],
-    u: flange(0),
-    o: flange(H),
-  };
 }
 
 /**
