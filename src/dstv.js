@@ -43,6 +43,24 @@ export function toNum(token) {
   return m ? parseFloat(m[0]) : 0;
 }
 
+const PROFILE_CODES = ["I", "L", "U", "B", "RU", "RO", "M", "C", "T", "SO"];
+
+/**
+ * ST fields are positional, so an empty field (no drawing number, say) has to
+ * keep its place. Falls back to the non-empty lines for files with stray blank
+ * lines in the header.
+ */
+function headerFields(st, lines) {
+  const compact = st.rows.map((r) => r.text);
+  if (!compact.length) return compact;
+  const positional = lines
+    .slice(st.headerLine + 1, st.rows[st.rows.length - 1].idx + 1)
+    .map((l) => l.trim())
+    .filter((l) => !l.startsWith("**"));
+  const known = (f) => PROFILE_CODES.includes((f[7] || "").toUpperCase());
+  return known(positional) || !known(compact) ? positional : compact;
+}
+
 export function parseDSTV(text) {
   const lines = String(text).split(/\r?\n/);
   const blocks = [];
@@ -75,7 +93,7 @@ export function parseDSTV(text) {
 
   /* --- ST: header --- */
   const st = blocks.find((b) => b.code === "ST");
-  const h = st ? st.rows.map((r) => r.text) : [];
+  const h = st ? headerFields(st, lines) : [];
   const header = {
     order: h[0] || "-",
     drawing: h[1] || "-",
