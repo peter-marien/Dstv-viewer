@@ -9,6 +9,20 @@ import { SAMPLE } from "./sample.js";
 const shell = typeof window !== "undefined" ? window.dstv : undefined;
 const isDesktop = Boolean(shell);
 
+/** The header dimensions that mean something for this kind of profile. */
+function profileDims(h) {
+  switch (h.profileCode) {
+    case "B": return [["Width", h.height], ["Thickness", h.webThk]];
+    case "RU": return [["Diameter", h.height]];
+    case "RO": return [["Diameter", h.height], ["Wall thk", h.webThk]];
+    case "M": return [["Height", h.height], ["Width", h.width], ["Wall thk", h.webThk]];
+    default: return [
+      ["Height", h.height], ["Flange width", h.width],
+      ["Flange thk", h.flangeThk], ["Web thk", h.webThk],
+    ];
+  }
+}
+
 export default function App() {
   const [raw, setRaw] = useState(SAMPLE);
   const [filename, setFilename] = useState("sample-IPE300.nc1");
@@ -155,10 +169,9 @@ export default function App() {
                 <dl className="specs">
                   <div><dt>Section</dt><dd>{model.header.profile}</dd></div>
                   <div><dt>Length</dt><dd>{model.header.length.toFixed(1)} mm</dd></div>
-                  <div><dt>Height</dt><dd>{model.header.height.toFixed(1)} mm</dd></div>
-                  <div><dt>Flange width</dt><dd>{model.header.width.toFixed(1)} mm</dd></div>
-                  <div><dt>Flange thk</dt><dd>{model.header.flangeThk.toFixed(1)} mm</dd></div>
-                  <div><dt>Web thk</dt><dd>{model.header.webThk.toFixed(1)} mm</dd></div>
+                  {profileDims(model.header).map(([label, value]) => (
+                    <div key={label}><dt>{label}</dt><dd>{value.toFixed(1)} mm</dd></div>
+                  ))}
                 </dl>
               </section>
 
