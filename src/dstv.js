@@ -7,6 +7,7 @@
  *   AK  outer contour of a face (this is where the real saw angles live)
  *   IK  inner contour - cut-outs
  *   SI  marking text
+ *   PU  powder marks, KO  punch marks - paths on a face
  *
  * PR (profile section), IN (information) and the numbered blocks are recognised but
  * not drawn: E1 defines an extra plane, B1 holds the holes on it, S1 its markings.
@@ -295,7 +296,7 @@ export function parseDSTV(text) {
       if (Math.abs(first.x - last.x) < 1e-6 && Math.abs(first.y - last.y) < 1e-6) pts.pop();
       contours.push({ face, kind: b.code, pts, line: b.headerLine });
       if (hasArc && !arcWarned) {
-        warnings.push("Contour contains arc radii - arcs are drawn as straight chords.");
+        warnings.push("Part contains arc radii - arcs are drawn as straight chords.");
         arcWarned = true;
       }
     }
@@ -312,7 +313,26 @@ export function parseDSTV(text) {
     });
   });
 
-  return { header, holes, contours, markings, blocks, lineMeta, lines, warnings };
+  /* --- PU / KO: powder and punch marks --- */
+  const paths = [];
+  blocks.filter((b) => b.code === "PU" || b.code === "KO").forEach((b) => {
+    let face = "v";
+    const pts = [];
+    b.rows.forEach((row) => {
+      const r = readRow(row.text);
+      if (r.face) face = r.face;
+      if (r.nums.length < 2) return;
+      const [x, y, radius = 0] = r.nums;
+      pts.push({ x, y });
+      if (radius !== 0 && !arcWarned) {
+        warnings.push("Part contains arc radii - arcs are drawn as straight chords.");
+        arcWarned = true;
+      }
+    });
+    if (pts.length) paths.push({ face, kind: b.code, pts, line: b.headerLine });
+  });
+
+  return { header, holes, contours, markings, paths, blocks, lineMeta, lines, warnings };
 }
 
 /* ------------------------------------------------------------------ */
@@ -365,4 +385,6 @@ export const PALETTE = {
   punch: "#E0524F",  // round holes
   steel: "#8FA6BC",  // beam body
   mark: "#7FE3C8",   // SI marking text
+  powder: "#7DB8FF", // PU powder marks
+  dot: "#F59AC8",    // KO punch marks
 };

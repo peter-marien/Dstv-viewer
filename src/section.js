@@ -168,6 +168,16 @@ export function outerContour(contours, faces) {
   return null;
 }
 
+/** The contours each plate is built from: `{ plate, outer, cutouts }`, outer null without an AK. */
+export function platePlan(contours, section) {
+  return section.plates.map((plate) => {
+    const outer = outerContour(contours, plate.faces);
+    const cutouts = contours.filter((c) =>
+      (c.kind === "IK" ? plate.faces.includes(c.face) : c !== outer && c.face === outer?.face));
+    return { plate, outer, cutouts };
+  });
+}
+
 /** Web and flange saw angles: off the AK contours, else from the ST header. */
 export function sawAngles({ header, contours }) {
   const section = sectionOf(header);
