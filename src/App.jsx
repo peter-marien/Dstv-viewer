@@ -53,6 +53,7 @@ export default function App() {
   const [view, setView] = useState({ name: DEFAULT_VIEW, t: 0 });
   const [showLabels, setShowLabels] = useState(true);
   const [folded, setFolded] = useState({});
+  const [holesHeight, setHolesHeight] = useState(null);
   const [dragOver, setDragOver] = useState(false);
   const [toast, setToast] = useState(null);
   const apiRef = useRef(null);
@@ -284,7 +285,8 @@ export default function App() {
                 </PanelSection>
 
                 {groups.map((g) => (
-                  <PanelSection key={g.id} title={g.title} source={g.source} grow={g.id === "BO"} {...fold(g.id)}
+                  <PanelSection key={g.id} title={g.title} source={g.source} grow={g.id === "BO"}
+                    height={holesHeight} onResize={setHolesHeight} {...fold(g.id)}
                     extra={g.id === "BO" ? (
                       <span className="counts">
                         <i style={{ background: C.punch }} />{roundCount}
