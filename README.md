@@ -41,7 +41,9 @@ write `electron.exe` (no newline) to `node_modules/electron/path.txt`.
 ## What it shows
 
 **Model tab** — the part in 3D. Drag to orbit, shift-drag to pan, scroll to zoom,
-click a hole to select it. `iso` / `front` / `top` / `end` are preset views;
+click a hole to select it. The buttons above the model look at it from the four corners
+(`front left`, `front right`, `back left`, `back right`), from each side and from the
+top and bottom; left is the start of the part, x = 0.
 `notes` toggles the angle and dimension callouts. The sidebar lists the profile
 dimensions, the web and flange saw angles at each end, the `SI` markings and every
 hole. Clicking a hole in the list selects it in the model.
@@ -163,8 +165,8 @@ outside the part. Markings render mint.
   hole loop in `src/Viewport.jsx`.
 - Flanges have constant thickness; the taper of UPN and INP flanges is not drawn.
 - Contours on round profiles (`RO`, `RU`) and special profiles (`SO`) are ignored.
-- The orbit stops just short of looking straight up, so markings on the underside
-  of the bottom flange are only visible at a shallow angle.
+- The camera stops just short of looking exactly straight up or down, so the top and
+  bottom views are slightly tilted.
 - Markings and `SI` lines are not selectable; only holes are linked between the
   model, the sidebar and the Source tab.
 
@@ -186,6 +188,7 @@ src/
   SourceTab.jsx   raw file view
   dstv.js         parser and geometry helpers - no React, no three.js
   section.js      cross-section per profile code, header saw cuts - no React, no three.js
+  views.js        preset camera directions
   sample.js       built-in demo part
   index.css       all styling
 test/             node --test suites
@@ -213,7 +216,8 @@ Electron window.
   beside **Open parts**. A folder is one entry. The list is kept in `recent.json` in
   the app's user data folder; an entry that no longer exists is removed when clicked.
 - File → Export view as PNG (`Ctrl/Cmd+E`) writes the current 3D view.
-- `Ctrl/Cmd+1` / `2` switch tabs; `Ctrl/Cmd+I`, `F`, `T`, `R` snap to preset views.
+- `Ctrl/Cmd+1` / `2` switch tabs; `Ctrl/Cmd+I`, `F`, `T`, `R` show the front
+  left, front, top and right view. The other views are in the View menu.
 
 ## Notes for packaging
 
