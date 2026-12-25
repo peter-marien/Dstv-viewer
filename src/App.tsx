@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useReducer, useRef, useCallback } from "react";
 import type { DragEvent } from "react";
+import { version } from "../package.json";
 import Viewport from "./Viewport.tsx";
 import type { Orbit, ViewportApi } from "./Viewport.tsx";
 import SourceTab from "./SourceTab.tsx";
@@ -233,7 +234,7 @@ export default function App() {
             </svg>
           </span>
           <div className="brandtext">
-            <h1>DSTV Part Viewer</h1>
+            <h1>DSTV Part Viewer <span className="version">v{version}</span></h1>
             <p title={filepath || filename}>
               {isDstv
                 ? `${model.header.profile} · ${model.header.grade} · piece ${model.header.piece}`

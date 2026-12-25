@@ -64,6 +64,8 @@ body {
 .brandtext { min-width: 0; }
 .top h1 { margin: 0; font-family: "Barlow Condensed", sans-serif; font-weight: 700;
   font-size: 19px; letter-spacing: .14em; text-transform: uppercase; }
+.top .version { font-family: "IBM Plex Mono", monospace; font-weight: 400; font-size: 11px;
+  letter-spacing: 0; text-transform: none; color: var(--graph); }
 .top p { margin: 1px 0 0; font-family: "IBM Plex Mono", monospace; font-size: 11px;
   color: var(--graph); letter-spacing: .04em; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; }
