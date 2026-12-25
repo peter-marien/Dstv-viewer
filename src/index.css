@@ -65,7 +65,8 @@ body {
   font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--mill); }
 
 /* body ------------------------------------------------------------ */
-.body { flex: 1; min-height: 0; display: flex; }
+.work { flex: 1; min-height: 0; display: flex; }
+.body { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .body.split { flex-direction: row; }
 
 .panel { width: 290px; flex: 0 0 290px; border-right: 1px solid var(--rule);
@@ -155,6 +156,11 @@ body {
 /* stage ----------------------------------------------------------- */
 .stage { flex: 1; position: relative; min-width: 0; }
 .viewport { position: absolute; inset: 0; }
+.notdstv { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center;
+  background: var(--ink); color: var(--graph); }
+.notdstv b { font-family: "Barlow Condensed", sans-serif; font-size: 22px; letter-spacing: .1em;
+  color: var(--punch); }
 .overlay-tl { position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; }
 .vbtn { font-family: "Barlow Condensed", sans-serif; font-size: 11px; letter-spacing: .14em;
   text-transform: uppercase; padding: 6px 11px; cursor: pointer; color: var(--graph);
@@ -228,7 +234,7 @@ body {
 .toast { position: fixed; left: 50%; bottom: 46px; transform: translateX(-50%); z-index: 60;
   padding: 10px 16px; background: var(--paper); border: 1px solid var(--mill);
   color: var(--chalk); font-family: "IBM Plex Mono", monospace; font-size: 12px;
-  max-width: 70vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  max-width: 70vw; overflow-wrap: anywhere; }
 
 @media (max-width: 900px) {
   .body.split { flex-direction: column; }
