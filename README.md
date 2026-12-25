@@ -234,16 +234,18 @@ Electron window.
 
 ## Desktop integration
 
+- The app's header doubles as the title bar: drag the window by it. The system adds only
+  its window buttons. On Windows and Linux there is no visible menu bar, but the
+  shortcuts of the menu still work; macOS keeps its menu at the top of the screen.
 - `.nc1`, `.nc` and `.dstv` are registered as file associations by the installer,
   so double-clicking a part opens it.
 - Paths passed on the command line open on launch; a second launch hands its
   files to the running instance instead of opening a second window.
-- The last 10 files and folders appear under File → Open Recent and in the dropdown
-  beside **Open parts**. A folder is one entry. The list is kept in `recent.json` in
+- The last 10 files and folders appear in the dropdown beside **Open parts**. A folder is one entry. The list is kept in `recent.json` in
   the app's user data folder; an entry that no longer exists is removed when clicked.
-- File → Export view as PNG (`Ctrl/Cmd+E`) writes the current 3D view.
+- **Export PNG** (`Ctrl/Cmd+E`) writes the current 3D view.
 - `Ctrl/Cmd+1` / `2` switch tabs; `Ctrl/Cmd+I`, `F`, `T`, `R` show the front
-  left, front, top and right view. The other views are in the View menu.
+  left, front, top and right view. The other views have buttons above the model.
 
 ## Notes for packaging
 

@@ -222,7 +222,9 @@ function createWindow() {
     minHeight: 600,
     backgroundColor: "#0B1723",
     show: false,
-    autoHideMenuBar: process.platform !== "darwin",
+    // The app draws its own header; the system only adds the window buttons.
+    titleBarStyle: "hidden",
+    titleBarOverlay: { color: "#122333", symbolColor: "#DDE8F2", height: 36 },
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,

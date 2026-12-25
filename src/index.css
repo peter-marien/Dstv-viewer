@@ -31,6 +31,10 @@ body {
   display: flex; align-items: center; gap: 20px; padding: 12px 18px;
   border-bottom: 1px solid var(--rule); background: var(--paper); flex-wrap: wrap;
   -webkit-app-region: drag;
+  /* the header is the title bar: stay clear of the system's window buttons, which
+     sit on the right on Windows and Linux and on the left on macOS */
+  padding-left: calc(18px + env(titlebar-area-x, 0px));
+  padding-right: calc(18px + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
 }
 .top button, .top input, .tabs { -webkit-app-region: no-drag; }
 .brand { display: flex; align-items: center; gap: 12px; flex: 1 1 220px; min-width: 0; }
