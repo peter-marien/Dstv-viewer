@@ -84,6 +84,7 @@ body {
   border: 1px solid var(--rule); background: transparent; color: var(--chalk);
 }
 .actions button:hover, .ghost:hover { border-color: var(--mill); }
+.ghost:disabled { opacity: .5; cursor: default; border-color: var(--rule); }
 .ghost.small { padding: 6px 11px; font-size: 11px; }
 
 .warn { display: flex; flex-wrap: wrap; gap: 14px; padding: 7px 18px;
@@ -317,7 +318,7 @@ button.itemtext { cursor: pointer; }
 .updates label { display: flex; align-items: center; gap: 12px; }
 .updates select { padding: 8px 10px; font: inherit; color: var(--chalk);
   background: var(--paper); border: 1px solid var(--rule); }
-.settings fieldset:disabled .updates { opacity: .5; }
+.updates select:disabled { opacity: .5; }
 .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 12px; }
 .theme { border: 1px solid var(--rule); background: var(--paper); cursor: pointer; }
 .theme:hover { border-color: var(--graph); }

@@ -16,6 +16,8 @@ const MINUTE = 60_000;
 /** Wait before trying again after a failed check, doubled every time. */
 const RETRY_MS = 30_000;
 const MAX_RETRIES = 3;
+/** What electron-updater says of a repository without releases; its error codes for that differ. */
+const NO_RELEASES = "No published versions on GitHub";
 /** The network needs a moment after the computer wakes. */
 const WAKE_MS = 15_000;
 
@@ -48,6 +50,10 @@ export function createUpdates(updater: Updater | null, onChange: (state: UpdateS
       } else if (!ready) set("current");
       return true;
     } catch (err) {
+      if ((err as Error).message === NO_RELEASES) {
+        if (!ready) set("unpublished");
+        return true;
+      }
       console.error("Could not check for updates:", (err as Error).message);
       if (!ready) set("failed");
       return false;
@@ -70,8 +76,11 @@ export function createUpdates(updater: Updater | null, onChange: (state: UpdateS
 
   return {
     get: () => state,
-    /** The user asks for it, so it also works when automatic checks are off. */
-    check: async () => { await check(); },
+    /** The user asks for it: works when automatic checks are off, and always gives an answer. */
+    check: async () => {
+      if (updater) await check();
+      else set("unsupported");
+    },
     /** Check every so many minutes; 0 is never. */
     schedule: (every: number) => {
       minutes = every;

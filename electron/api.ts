@@ -11,7 +11,8 @@ export interface Settings {
 export interface UpdateState {
   /** Only the installed Windows app can update itself. */
   supported: boolean;
-  phase: "idle" | "checking" | "current" | "downloading" | "ready" | "failed";
+  /** "unpublished": there is no release yet; "unsupported": asked in a copy that cannot update. */
+  phase: "idle" | "checking" | "current" | "downloading" | "ready" | "failed" | "unpublished" | "unsupported";
   /** The new version, while downloading and when ready. */
   version: string | null;
 }

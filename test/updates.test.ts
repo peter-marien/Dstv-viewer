@@ -103,10 +103,23 @@ test("checks at the same time are one check", async (t) => {
   assert.equal(log.checks, 1);
 });
 
-test("without an updater nothing happens", async () => {
-  const updates = createUpdates(null, () => assert.fail());
+test("a repository without releases is not a failure", async (t) => {
+  // as electron-updater 6.8 words it for an empty list of releases
+  const { updates, log, pass } = setup(t, () => { throw new Error("No published versions on GitHub"); });
+  updates.schedule(60);
+  updates.start();
+  await pass(30 * MINUTE);
+  assert.equal(updates.get().phase, "unpublished");
+  assert.equal(log.checks, 1);
+});
+
+test("without an updater nothing happens, until the user asks", async () => {
+  const phases: string[] = [];
+  const updates = createUpdates(null, (s) => phases.push(s.phase));
   updates.schedule(15);
   updates.start();
+  updates.wake();
+  assert.deepEqual(phases, []);
   await updates.check();
-  assert.deepEqual(updates.get(), { supported: false, phase: "idle", version: null });
+  assert.deepEqual(phases, ["unsupported"]);
 });

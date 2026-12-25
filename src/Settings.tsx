@@ -51,6 +51,8 @@ function updateStatus({ phase, version }: Updates["state"]) {
     case "downloading": return `Downloading version ${version}…`;
     case "ready": return `Version ${version} is ready. It is installed when you quit.`;
     case "failed": return "Could not check for updates. Are you online?";
+    case "unpublished": return "No version has been published yet.";
+    case "unsupported": return "This copy cannot update itself. Install the Windows app to get updates.";
     default: return "";
   }
 }
@@ -59,12 +61,12 @@ function UpdateSettings({ updates }: { updates: Updates }) {
   const { state, interval, changeInterval, check } = updates;
   const busy = state.phase === "checking" || state.phase === "downloading";
   return (
-    <fieldset disabled={!state.supported}>
+    <fieldset>
       <legend>Updates</legend>
       <div className="updates">
         <label>
           Check for updates
-          <select value={interval} onChange={(e) => changeInterval(Number(e.target.value))}>
+          <select value={interval} disabled={!state.supported} onChange={(e) => changeInterval(Number(e.target.value))}>
             {UPDATE_INTERVALS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
@@ -74,7 +76,7 @@ function UpdateSettings({ updates }: { updates: Updates }) {
       <p className="note">
         {state.supported
           ? "The app also checks when it starts, unless this is set to never. New versions come from GitHub."
-          : "Only the installed Windows app can update itself."}
+          : "Automatic checks only work in the installed Windows app."}
       </p>
     </fieldset>
   );
