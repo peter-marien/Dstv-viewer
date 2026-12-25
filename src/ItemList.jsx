@@ -1,7 +1,7 @@
 import React from "react";
 import { PALETTE as C } from "./dstv.js";
 
-const COLORS = { SI: C.mark, AK: C.steel, IK: C.steel };
+const COLORS = { SI: C.mark, AK: C.steel, IK: C.steel, PU: C.powder, KO: C.dot };
 
 /** Shows or hides something in the model. */
 export function EyeButton({ hidden, what, onClick }) {

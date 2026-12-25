@@ -94,7 +94,7 @@ test("markings", () => {
   ]);
 });
 
-test("blocks that are not drawn", () => {
+test("marks and blocks that are not drawn", () => {
   assert.deepEqual([
     ...helpOf("PU", "  v 1.00 2.00 0.00"),
     ...helpOf("KO", "  o 1.00 2.00 5.00"),
@@ -104,8 +104,8 @@ test("blocks that are not drawn", () => {
     ...helpOf("KA", "  25.0 0.0 25.0 100.0 -90.0 15.0", "  225.0 0.0 225.0 100.0 90.0"),
     ...helpOf("VB", "  1.00 2.00"),
   ], [
-    "Powder marking on the web front, point 1 of 1: x 1, y 2 (not drawn here)",
-    "Punch marking on the top flange, point 1 of 1: x 1, y 2, arc radius 5 mm (not drawn here)",
+    "Powder marking on the web front, point 1 of 1: x 1, y 2",
+    "Punch marking on the top flange, point 1 of 1: x 1, y 2, arc radius 5 mm (drawn straight here)",
     "Cut through the point x 0, y 0, z 10, facing direction (-1, 0, 0.5) (not drawn here)",
     "Length tolerance from -1 to 2 mm (not drawn here)",
     "Camber on the web front: 15 mm at x 1200 (not drawn here)",

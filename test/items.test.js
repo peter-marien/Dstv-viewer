@@ -22,7 +22,7 @@ test("every block of the sample is in the sidebar", () => {
 test("only what the model shows can be hidden", () => {
   const m = parseDSTV(SAMPLE);
   const drawn = sourceGroups(m).filter((g) => g.items.some((i) => i.drawn)).map((g) => g.id);
-  assert.deepEqual(drawn, ["BO", "SI", "AK", "IK"]);
+  assert.deepEqual(drawn, ["BO", "SI", "AK", "IK", "PU", "KO"]);
   assert.equal(group(m, "BO").items.filter((i) => i.drawn).length, m.holes.length);
   assert.ok(group(m, "BO").items.some((i) => i.label === "Mark" && !i.drawn));
   // contours do not shape a round tube

@@ -122,6 +122,35 @@ function makeMarking(text, color, size) {
   return new THREE.Mesh(geo, mat);
 }
 
+/**
+ * Powder or punch marks as a flat strip along their points, in the x/y of the face.
+ * Punch marks get a thinner strip with a dot on every point.
+ */
+function makePath({ kind, pts }, width) {
+  const punch = kind === "KO";
+  const half = (punch ? width / 2 : width) / 2;
+  const shapes = pts.map((p) => {
+    const dot = new THREE.Shape();
+    dot.absarc(p.x, p.y, punch ? width * 1.5 : half, 0, Math.PI * 2, false);
+    return dot;
+  });
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 1e-6) continue;
+    const nx = (-(b.y - a.y) / len) * half, ny = ((b.x - a.x) / len) * half;
+    shapes.push(shapeFrom([
+      { x: a.x - nx, y: a.y - ny }, { x: b.x - nx, y: b.y - ny },
+      { x: b.x + nx, y: b.y + ny }, { x: a.x + nx, y: a.y + ny },
+    ]));
+  }
+  return new THREE.Mesh(new THREE.ShapeGeometry(shapes), new THREE.MeshBasicMaterial({
+    color: punch ? C.dot : C.powder, side: THREE.DoubleSide,
+    // drawn after the see-through steel, like the marking text
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
+  }));
+}
+
 function emptyGroup(group) {
   while (group.children.length) {
     const c = group.children.pop();
@@ -134,7 +163,7 @@ function emptyGroup(group) {
 
 /* ------------------------------------------------------------------ */
 
-/** `hidden` holds the source lines of the holes, markings and contours to leave out. */
+/** `hidden` holds the source lines of the holes, markings, marks and contours to leave out. */
 export default function Viewport({ model, selected, hidden, onSelect, view, showLabels, onApi }) {
   const mountRef = useRef(null);
   const stateRef = useRef({});
@@ -397,7 +426,7 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
       s.holeMeshes.push(mesh);
     });
 
-    /* --- SI markings, drawn on the outside of their face --- */
+    /* --- markings and marks, drawn on the outside of their face --- */
     const eps = 0.4;
     const surface = (face, size) => {
       const far = face === "v" || face === "o";
@@ -425,6 +454,18 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
       mesh.userData.line = m.line;
       mesh.matrixAutoUpdate = false;
       mesh.matrix.makeBasis(right, up, f.n).setPosition(f.at(m.x, m.y));
+      mesh.renderOrder = 3;
+      s.root.add(mesh);
+    });
+
+    const pathWidth = Math.min(5, Math.max(1.5, L * 0.0015));
+    model.paths.forEach((p) => {
+      const f = faceFrame[p.face];
+      if (!f) return;
+      const mesh = makePath(p, pathWidth);
+      mesh.userData.line = p.line;
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix.makeBasis(new THREE.Vector3(1, 0, 0), f.ey, f.n).setPosition(f.at(0, 0));
       mesh.renderOrder = 3;
       s.root.add(mesh);
     });

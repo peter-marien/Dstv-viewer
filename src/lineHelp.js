@@ -98,17 +98,16 @@ function pointHelp(code, row, on, index, rows, onFace) {
   const { nums, tags } = row;
   if (nums.length < 2) return null;
   const contour = code === "AK" || code === "IK";
-  const drawn = contour && onFace;
   const what = { AK: "Outer contour", IK: "Inner contour", PU: "Powder marking", KO: "Punch marking" }[code];
   const [x, y, radius = 0, ...weld] = nums;
   const parts = [`${what} ${contour ? "of" : "on"} ${on}, point ${index + 1} of ${rows.length}: ${at(x, y)}`];
-  if (radius) parts.push(`arc radius ${num(radius)} mm${drawn ? " (drawn straight here)" : ""}`);
+  if (radius) parts.push(`arc radius ${num(radius)} mm${onFace ? " (drawn straight here)" : ""}`);
   if (contour && tags[1] === "t") parts.push("corner of a tangential notch");
   if (contour && tags[1] === "w") parts.push("corner of a notch with a drilled hole");
   for (let i = 0; i + 1 < weld.length; i += 2) {
     if (weld[i] || weld[i + 1]) parts.push(`welding preparation ${num(weld[i])}° over ${num(weld[i + 1])} mm`);
   }
-  return parts.join(", ") + (drawn ? "" : NOT_DRAWN);
+  return parts.join(", ") + (onFace ? "" : NOT_DRAWN);
 }
 
 function markingHelp(marking, on, drawn) {

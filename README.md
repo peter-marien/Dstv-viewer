@@ -47,10 +47,10 @@ top and bottom; left is the start of the part, x = 0.
 `notes` toggles the angle and dimension callouts. The sidebar lists the profile
 dimensions, the web and flange saw angles at each end and everything else in the file,
 block by block. The eye beside an item or a section heading hides it in the model, and
-in the PNG export, or shows it again: holes, markings, inner contours (the cut-out is
-filled) and outer contours (the steel of that face goes). Sections marked "not drawn"
-are listed only. Clicking a hole in the list selects it in the model, and clicking a
-section heading folds that section away.
+in the PNG export, or shows it again: holes, markings, powder and punch marks, inner
+contours (the cut-out is filled) and outer contours (the steel of that face goes).
+Sections marked "not drawn" are listed only. Clicking a hole in the list selects it in
+the model, and clicking a section heading folds that section away.
 
 **Source tab** — the raw file with line numbers and colour-coded block keywords.
 Every `BO` data line is clickable: clicking it selects that hole, and selecting a
@@ -90,7 +90,8 @@ shown. `!` marks a file that opened with warnings.
 | `AK` | Outer contour | The sawn outline of each face — the preferred source of saw angles |
 | `IK` | Inner contour | Cut-outs, rendered as holes in the plate |
 | `SI` | Marking text | Text drawn flat on the outside of its face, listed in the sidebar |
-| `PU`, `KO`, `SC`, `TO`, `UE`, `KA` | Powder and punch marking, cut, tolerance, camber, bending | Listed in the sidebar and explained in the Source tab, not drawn |
+| `PU`, `KO` | Powder and punch marks | Lines on the outside of their face, punch marks with a dot on every point |
+| `SC`, `TO`, `UE`, `KA` | Cut, tolerance, camber, bending | Listed in the sidebar and explained in the Source tab, not drawn |
 | `PR`, `IN` | Custom profile section, order information | Listed in the sidebar and explained in the Source tab, not drawn |
 | `E0`-`E9` | Extra plane, for geometry that lies on none of the faces | Listed in the sidebar and explained in the Source tab, not drawn |
 | `B1`, `S1`, `A1`, `I1`, `P1`, `K1` | As `BO`, `SI`, `AK`, `IK`, `PU`, `KO`, but on extra plane 1 (0-9) | Listed in the sidebar and explained in the Source tab, not drawn |
@@ -172,11 +173,11 @@ A reference suffix on a coordinate (`737.88u`) is ignored, text may contain
 spaces, and a marking that is only a number (`101`) is still read as text. Each
 marking is drawn flat on the outside of its face at its letter height, starting at
 `x y` and turned by `angle`, so it reads correctly when that face is viewed from
-outside the part. Markings render mint.
+outside the part. Markings render mint, powder marks (`PU`) blue and punch marks (`KO`) pink.
 
 ## Known limits
 
-- Arc radii on contour vertices are drawn as straight chords. You get a warning
+- Arc radii on contours and on powder and punch marks are drawn as straight chords. You get a warning
   banner when a file uses them.
 - Holes are drawn as coloured solids sitting in the plate, not boolean-subtracted
   bores. Real subtraction needs a CSG pass — `three-bvh-csg` would slot in at the

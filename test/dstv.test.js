@@ -91,3 +91,12 @@ test("a piece mark or free text that looks like a numbered code is not a block",
   assert.equal(m.header.profile, "IPE300");
   assert.equal(m.holes.length, parseDSTV(SAMPLE).holes.length);
 });
+
+test("powder and punch marks are paths that keep the face of the row above", () => {
+  const { paths, warnings } = block("PU", "  o 100.00u 50.00 0.00", "    200.00 50.00 20.00", "KO", "  h 5.00 6.00 0.00", "P1", "  1.00 2.00 0.00");
+  assert.deepEqual(paths.map((p) => pick(p, "kind", "face", "pts")), [
+    ["PU", "o", [{ x: 100, y: 50 }, { x: 200, y: 50 }]],
+    ["KO", "h", [{ x: 5, y: 6 }]],
+  ]);
+  assert.ok(warnings.some((w) => w.includes("arc radii")));
+});

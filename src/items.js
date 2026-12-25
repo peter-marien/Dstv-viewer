@@ -69,7 +69,7 @@ function pathItem(rows, where) {
   if (!points.length) return null;
   return {
     label: where,
-    detail: `${points.length} points · x ${range(points.map((p) => p[0]))} · y ${range(points.map((p) => p[1]))}`,
+    detail: `${points.length} point${points.length === 1 ? "" : "s"} · x ${range(points.map((p) => p[0]))} · y ${range(points.map((p) => p[1]))}`,
   };
 }
 
@@ -157,6 +157,7 @@ function drawnLines(model) {
   const section = sectionOf(model.header);
   const lines = new Set(model.holes.map((h) => h.line));
   model.markings.forEach((m) => { if (FACE_NAMES[m.face]) lines.add(m.line); });
+  model.paths.forEach((p) => { if (FACE_NAMES[p.face]) lines.add(p.line); });
   if (section.flat) {
     platePlan(model.contours, section).forEach(({ outer, cutouts }) => {
       [outer, ...cutouts].forEach((c) => { if (c) lines.add(c.line); });
