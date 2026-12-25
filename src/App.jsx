@@ -3,6 +3,7 @@ import Viewport from "./Viewport.jsx";
 import SourceTab from "./SourceTab.jsx";
 import FileList from "./FileList.jsx";
 import OpenMenu from "./OpenMenu.jsx";
+import PanelSection from "./PanelSection.jsx";
 import { FACE_NAMES, PALETTE as C } from "./dstv.js";
 import { sawAngles } from "./section.js";
 import { DEFAULT_VIEW, VIEWS } from "./views.js";
@@ -52,6 +53,7 @@ export default function App() {
   const [tab, setTab] = useState("model");
   const [view, setView] = useState({ name: DEFAULT_VIEW, t: 0 });
   const [showLabels, setShowLabels] = useState(true);
+  const [folded, setFolded] = useState({});
   const [dragOver, setDragOver] = useState(false);
   const [toast, setToast] = useState(null);
   const apiRef = useRef(null);
@@ -166,6 +168,11 @@ export default function App() {
   const { web: webCuts, flange: flangeCuts } = useMemo(() => sawAngles(model), [model]);
   const cutsFromHeader = Boolean(webCuts.fromHeader || flangeCuts.fromHeader);
   const fmtCut = (c) => (c.angle < 0.05 ? "square" : `${c.angle.toFixed(1)}°`);
+  /* kept here so a folded section stays folded across tabs and parts */
+  const fold = (id) => ({
+    collapsed: Boolean(folded[id]),
+    onToggle: () => setFolded((f) => ({ ...f, [id]: !f[id] })),
+  });
   const sel = model.holes.find((h) => h.id === selected) || null;
 
   return (
@@ -230,8 +237,7 @@ export default function App() {
           {tab === "model" ? (
             <>
               {isDstv && <aside className="panel">
-                <section>
-                  <h2>Profile</h2>
+                <PanelSection title="Profile" {...fold("profile")}>
                   <dl className="specs">
                     <div><dt>Section</dt><dd>{model.header.profile}</dd></div>
                     <div><dt>Length</dt><dd>{model.header.length.toFixed(1)} mm</dd></div>
@@ -239,10 +245,9 @@ export default function App() {
                       <div key={label}><dt>{label}</dt><dd>{value.toFixed(1)} mm</dd></div>
                     ))}
                   </dl>
-                </section>
+                </PanelSection>
 
-                <section>
-                  <h2>Saw angles</h2>
+                <PanelSection title="Saw angles" {...fold("saw-angles")}>
                   <div className="cutrow"><span>Web start</span><b>{fmtCut(webCuts.start)}</b></div>
                   <div className="cutrow"><span>Web end</span><b>{fmtCut(webCuts.end)}</b></div>
                   <div className="cutrow"><span>Flange start</span><b>{fmtCut(flangeCuts.start)}</b></div>
@@ -252,11 +257,10 @@ export default function App() {
                       ? "Taken from the ST header - the file has no outer contour (AK) for these faces."
                       : "Measured off the outer contours (AK), not the ST header value."}
                   </p>
-                </section>
+                </PanelSection>
 
                 {model.markings.length > 0 && (
-                  <section>
-                    <h2>Markings</h2>
+                  <PanelSection title="Markings" {...fold("markings")}>
                     {model.markings.map((m) => (
                       <div key={m.id} className="markrow" title={`line ${m.line + 1}`}>
                         <span className="swatch" style={{ background: C.mark }} />
@@ -267,17 +271,16 @@ export default function App() {
                         </span>
                       </div>
                     ))}
-                  </section>
+                  </PanelSection>
                 )}
 
-                <section className="grow">
-                  <h2>
-                    Holes
+                <PanelSection title="Holes" grow {...fold("holes")}
+                  extra={(
                     <span className="counts">
                       <i style={{ background: C.punch }} />{roundCount}
                       <i style={{ background: C.mill }} />{slotCount}
                     </span>
-                  </h2>
+                  )}>
                   <div className="holelist">
                     {model.holes.length === 0 && <p className="note">No BO block in this file.</p>}
                     {model.holes.map((h) => (
@@ -292,7 +295,7 @@ export default function App() {
                       </button>
                     ))}
                   </div>
-                </section>
+                </PanelSection>
               </aside>}
 
               <div className="stage">

@@ -71,12 +71,21 @@ body {
 
 .panel { width: 290px; flex: 0 0 290px; border-right: 1px solid var(--rule);
   background: var(--paper); display: flex; flex-direction: column; overflow-y: auto; }
-.panel section { padding: 14px 16px; border-bottom: 1px solid var(--rule); }
+.panel section { padding: 0 16px 14px; border-bottom: 1px solid var(--rule); }
 .panel section.grow { flex: 1 0 220px; height: 220px; display: flex; flex-direction: column; border-bottom: 0; }
-.panel h2 { margin: 0 0 10px; font-family: "Barlow Condensed", sans-serif; font-size: 12px;
-  font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--graph);
-  display: flex; justify-content: space-between; align-items: center; }
-.counts { display: flex; align-items: center; gap: 5px;
+.panel section.collapsed { padding-bottom: 0; }
+.panel h2 { margin: 0 -16px; font-family: "Barlow Condensed", sans-serif; font-size: 12px;
+  font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--graph); }
+.sectoggle { display: flex; align-items: center; gap: 9px; width: 100%; padding: 14px 16px 10px;
+  border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit;
+  text-transform: inherit; text-align: left; cursor: pointer; }
+.sectoggle:hover { color: var(--chalk); }
+.sectoggle:focus-visible { outline-offset: -2px; }
+.collapsed > h2 .sectoggle { padding-bottom: 14px; }
+.chevron { width: 6px; height: 6px; margin: -3px 2px 0 1px; flex: 0 0 auto;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.collapsed > h2 .chevron { margin-top: 0; transform: rotate(-45deg); }
+.counts { margin-left: auto; display: flex; align-items: center; gap: 5px;
   font-family: "IBM Plex Mono", monospace; color: var(--chalk); letter-spacing: 0; }
 .counts i { width: 8px; height: 8px; display: inline-block; border-radius: 50%; margin-left: 8px; }
 

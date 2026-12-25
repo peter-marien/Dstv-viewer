@@ -46,7 +46,8 @@ click a hole to select it. The buttons above the model look at it from the four 
 top and bottom; left is the start of the part, x = 0.
 `notes` toggles the angle and dimension callouts. The sidebar lists the profile
 dimensions, the web and flange saw angles at each end, the `SI` markings and every
-hole. Clicking a hole in the list selects it in the model.
+hole. Clicking a hole in the list selects it in the model, and clicking a section
+heading folds that section away.
 
 **Source tab** — the raw file with line numbers and colour-coded block keywords.
 Every `BO` data line is clickable: clicking it selects that hole, and selecting a
@@ -196,6 +197,7 @@ src/
   main.jsx        React entry
   App.jsx         shell: tabs, sidebar, native wiring
   FileList.jsx    the open files on the left
+  PanelSection.jsx  a collapsible sidebar section
   OpenMenu.jsx    dropdown with Open folder and the recent list
   files.js        the set of open files: reducer, sorting, filtering - no React
   Viewport.jsx    three.js scene, geometry build, picking
