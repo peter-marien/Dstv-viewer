@@ -374,17 +374,3 @@ export function endCutAngles(webPts, length) {
   }
   return { start, end };
 }
-
-export const PALETTE = {
-  ink: "#0B1723",
-  paper: "#122333",
-  rule: "#1E3549",
-  chalk: "#DDE8F2",
-  graph: "#7593B2",
-  mill: "#F2A03D",   // slotted holes
-  punch: "#E0524F",  // round holes
-  steel: "#8FA6BC",  // beam body
-  mark: "#7FE3C8",   // SI marking text
-  powder: "#7DB8FF", // PU powder marks
-  dot: "#F59AC8",    // KO punch marks
-};

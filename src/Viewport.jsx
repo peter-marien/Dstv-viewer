@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import * as THREE from "three";
-import { rect, PALETTE as C } from "./dstv.js";
+import { rect } from "./dstv.js";
 import { sectionOf, headerCuts, plateOutline, platePlan, sawAngles } from "./section.js";
+import { PALETTES } from "./theme.js";
 import { VIEWS } from "./views.js";
 
 /* ------------------------------------------------------------------ */
@@ -54,7 +55,7 @@ function slotShape({ slotTravel, slotHeight, diameter }) {
   return s;
 }
 
-function makeLabel(text, color, worldHeight) {
+function makeLabel(text, color, background, worldHeight) {
   const pad = 22, fontSize = 52;
   const measure = document.createElement("canvas").getContext("2d");
   measure.font = `600 ${fontSize}px "IBM Plex Mono", ui-monospace, monospace`;
@@ -65,8 +66,10 @@ function makeLabel(text, color, worldHeight) {
   canvas.width = w;
   canvas.height = hgt;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "rgba(11,23,35,0.88)";
+  ctx.globalAlpha = 0.88;
+  ctx.fillStyle = background;
   ctx.fillRect(0, 0, w, hgt);
+  ctx.globalAlpha = 1;
   ctx.strokeStyle = color;
   ctx.lineWidth = 3;
   ctx.strokeRect(1.5, 1.5, w - 3, hgt - 3);
@@ -126,7 +129,7 @@ function makeMarking(text, color, size) {
  * Powder or punch marks as a flat strip along their points, in the x/y of the face.
  * Punch marks get a thinner strip with a dot on every point.
  */
-function makePath({ kind, pts }, width) {
+function makePath({ kind, pts }, width, C) {
   const punch = kind === "KO";
   const half = (punch ? width / 2 : width) / 2;
   const shapes = pts.map((p) => {
@@ -163,8 +166,12 @@ function emptyGroup(group) {
 
 /* ------------------------------------------------------------------ */
 
-/** `hidden` holds the source lines of the holes, markings, marks and contours to leave out. */
-export default function Viewport({ model, selected, hidden, onSelect, view, showLabels, onApi }) {
+/**
+ * `hidden` holds the source lines of the holes, markings, marks and contours to leave out.
+ * `orbitRef` keeps the camera position while this component is not on screen.
+ */
+export default function Viewport({ model, selected, hidden, onSelect, view, showLabels, theme, orbitRef, onApi }) {
+  const C = PALETTES[theme];
   const mountRef = useRef(null);
   const stateRef = useRef({});
   const onSelectRef = useRef(onSelect);
@@ -178,7 +185,6 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
     if (!mount) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(C.ink);
 
     const camera = new THREE.PerspectiveCamera(38, 1, 1, 40000);
     const renderer = new THREE.WebGLRenderer({
@@ -192,19 +198,29 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
     renderer.domElement.style.cursor = "grab";
     renderer.domElement.style.touchAction = "none";
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-    const key = new THREE.DirectionalLight(0xffffff, 0.8);
+    const ambient = new THREE.AmbientLight(0xffffff);
+    scene.add(ambient);
+    const key = new THREE.DirectionalLight(0xffffff);
     key.position.set(1, 2, 1.4);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0x9fc4e8, 0.45);
+    const fill = new THREE.DirectionalLight(0x9fc4e8);
     fill.position.set(-1.2, -0.6, -1);
     scene.add(fill);
+
+    const setLighting = (strength) => {
+      ambient.intensity = 0.55 * strength;
+      key.intensity = 0.8 * strength;
+      fill.intensity = 0.45 * strength;
+    };
 
     const root = new THREE.Group();
     const steel = new THREE.Group();
     scene.add(steel, root);
 
-    const orbit = { theta: -0.72, phi: 1.18, radius: 3000, target: new THREE.Vector3() };
+    // fittedTo and shownView: the model and the preset view the camera was last set for
+    const orbit = orbitRef.current ??= {
+      theta: -0.72, phi: 1.18, radius: 3000, target: new THREE.Vector3(), fittedTo: null, shownView: null,
+    };
     const applyCamera = () => {
       const { theta, phi, radius, target } = orbit;
       camera.position.set(
@@ -215,7 +231,7 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
       camera.lookAt(target);
     };
 
-    stateRef.current = { scene, camera, renderer, root, steel, orbit, applyCamera, holeMeshes: [], mount };
+    stateRef.current = { scene, camera, renderer, root, steel, orbit, applyCamera, setLighting, holeMeshes: [], mount };
 
     onApi?.({
       snapshot: () => {
@@ -307,6 +323,12 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
     };
   }, []);
 
+  useEffect(() => {
+    if (!ready) return;
+    stateRef.current.scene.background = new THREE.Color(C.ink);
+    stateRef.current.setLighting(C.lighting);
+  }, [ready, C]);
+
   /* --- (re)build the steel; hiding a contour changes its shape --- */
   const hiddenContours = (model?.contours || []).map((c) => c.line).filter((l) => hidden.has(l)).join();
   useEffect(() => {
@@ -322,10 +344,10 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
     emptyGroup(s.steel);
 
     const steelMat = new THREE.MeshStandardMaterial({
-      color: C.steel, metalness: 0.55, roughness: 0.45,
+      color: C.steel, metalness: C.metalness, roughness: 0.45,
       transparent: true, opacity: 0.9,
     });
-    const edgeMat = new THREE.LineBasicMaterial({ color: 0x2c4f6e });
+    const edgeMat = new THREE.LineBasicMaterial({ color: C.edge });
 
     const addSteel = (geo) => {
       s.steel.add(new THREE.Mesh(geo, steelMat));
@@ -368,7 +390,7 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
     }
 
     s.steel.position.set(-L / 2, -H / 2, 0);
-  }, [ready, model, hiddenContours]);
+  }, [ready, model, hiddenContours, C]);
 
   /* --- (re)build everything around the steel --- */
   useEffect(() => {
@@ -462,7 +484,7 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
     model.paths.forEach((p) => {
       const f = faceFrame[p.face];
       if (!f) return;
-      const mesh = makePath(p, pathWidth);
+      const mesh = makePath(p, pathWidth, C);
       mesh.userData.line = p.line;
       mesh.matrixAutoUpdate = false;
       mesh.matrix.makeBasis(new THREE.Vector3(1, 0, 0), f.ey, f.n).setPosition(f.at(0, 0));
@@ -480,7 +502,7 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
         if (flangeCut.angle >= 0.05) parts.push(`flange ${flangeCut.angle.toFixed(1)} deg`);
         const square = parts.length === 0;
         const spr = makeLabel(square ? "90.0 deg square" : parts.join(" / "),
-          square ? C.graph : C.chalk, labelSize);
+          square ? C.graph : C.chalk, C.ink, labelSize);
         spr.position.set(cut.at, H + labelSize * 1.6, 0);
         s.root.add(spr);
         const g = new THREE.BufferGeometry().setFromPoints([
@@ -494,7 +516,7 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
       callout(webCuts.start, flangeCuts.start);
       callout(webCuts.end, flangeCuts.end);
 
-      const dim = makeLabel(`${L.toFixed(0)} mm`, C.graph, labelSize * 0.9);
+      const dim = makeLabel(`${L.toFixed(0)} mm`, C.graph, C.ink, labelSize * 0.9);
       dim.position.set(L / 2, -labelSize * 2.2, 0);
       s.root.add(dim);
       s.root.add(new THREE.Line(
@@ -509,17 +531,21 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
     /* --- blueprint grid --- */
     const step = 100;
     const gridSize = Math.ceil((L * 1.3) / step) * step;
-    const grid = new THREE.GridHelper(gridSize, gridSize / step, 0x2a4a68, 0x1a3149);
+    const grid = new THREE.GridHelper(gridSize, gridSize / step, C.gridAxis, C.grid);
     grid.position.set(L / 2, -H * 0.55, 0);
     grid.material.opacity = 0.5;
     grid.material.transparent = true;
     s.root.add(grid);
 
     s.root.position.set(-L / 2, -H / 2, 0);
-    s.orbit.target.set(0, 0, 0);
-    s.orbit.radius = Math.max(L, H, W) * 1.5;
+    // only another part moves the camera, not another theme or the notes
+    if (s.orbit.fittedTo !== model) {
+      s.orbit.fittedTo = model;
+      s.orbit.target.set(0, 0, 0);
+      s.orbit.radius = Math.max(L, H, W) * 1.5;
+    }
     s.applyCamera();
-  }, [ready, model, showLabels]);
+  }, [ready, model, showLabels, C]);
 
   /* --- hidden holes and markings, applied again whenever the part is rebuilt --- */
   useEffect(() => {
@@ -528,12 +554,13 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
     s.root.children.forEach((o) => {
       if (o.userData.line != null) o.visible = !hidden.has(o.userData.line);
     });
-  }, [ready, model, showLabels, hidden]);
+  }, [ready, model, showLabels, C, hidden]);
 
   /* --- preset views --- */
   useEffect(() => {
     const s = stateRef.current;
-    if (!ready || !s.orbit || !view) return;
+    if (!ready || !s.orbit || !view || s.orbit.shownView === view) return;
+    s.orbit.shownView = view;
     const p = VIEWS.find((v) => v.name === view.name);
     if (p) { s.orbit.theta = p.theta; s.orbit.phi = p.phi; s.applyCamera(); }
   }, [ready, view]);
@@ -547,7 +574,7 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
       m.scale.setScalar(on ? 1.05 : 1);
       m.material.emissiveIntensity = on ? 2.4 : 1;
     });
-  }, [ready, selected, model, showLabels]);
+  }, [ready, selected, model, showLabels, C]);
 
   return <div ref={mountRef} className="viewport" />;
 }

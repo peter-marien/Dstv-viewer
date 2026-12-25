@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { blockHelp, PALETTE as C } from "./dstv.js";
+import { blockHelp } from "./dstv.js";
 import { lineHelp } from "./lineHelp.js";
 
 export default function SourceTab({ model, filename, selected, onSelect }) {
@@ -97,7 +97,7 @@ export default function SourceTab({ model, filename, selected, onSelect }) {
                 {r.help && <span className="tip" role="tooltip">{r.help}</span>}
               </span>
               {r.hole && (
-                <span className="tag" style={{ color: r.hole.slotted ? C.mill : C.punch }}>
+                <span className="tag" style={{ color: r.hole.slotted ? "var(--mill)" : "var(--punch)" }}>
                   {r.hole.slotted ? "slot" : "hole"}
                 </span>
               )}
