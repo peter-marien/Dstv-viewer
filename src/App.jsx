@@ -5,6 +5,7 @@ import FileList from "./FileList.jsx";
 import OpenMenu from "./OpenMenu.jsx";
 import { FACE_NAMES, PALETTE as C } from "./dstv.js";
 import { sawAngles } from "./section.js";
+import { DEFAULT_VIEW, VIEWS } from "./views.js";
 import { currentFile, filesReducer, initialFiles, parsePart, visibleFiles } from "./files.js";
 
 /** Present only when running inside the Electron shell. */
@@ -43,7 +44,7 @@ function readBrowserFile(file) {
 export default function App() {
   const [state, dispatch] = useReducer(filesReducer, undefined, initialFiles);
   const [tab, setTab] = useState("model");
-  const [view, setView] = useState({ name: "iso", t: 0 });
+  const [view, setView] = useState({ name: DEFAULT_VIEW, t: 0 });
   const [showLabels, setShowLabels] = useState(true);
   const [dragOver, setDragOver] = useState(false);
   const [toast, setToast] = useState(null);
@@ -296,11 +297,11 @@ export default function App() {
                   onApi={(api) => { apiRef.current = api; }} />
 
                 <div className="overlay-tl">
-                  {["iso", "front", "top", "end"].map((v) => (
-                    <button key={v} className={view.name === v ? "vbtn on" : "vbtn"}
-                      onClick={() => setView({ name: v, t: Date.now() })}>{v}</button>
+                  {VIEWS.map((v) => (
+                    <button key={v.name} className={view.name === v.name ? "vbtn on" : "vbtn"}
+                      onClick={() => setView({ name: v.name, t: Date.now() })}>{v.label}</button>
                   ))}
-                  <button className={showLabels ? "vbtn on" : "vbtn"} onClick={() => setShowLabels((s) => !s)}>notes</button>
+                  <button className={showLabels ? "vbtn notes on" : "vbtn notes"} onClick={() => setShowLabels((s) => !s)}>notes</button>
                 </div>
 
                 {!isDstv && (

@@ -161,7 +161,10 @@ body {
   background: var(--ink); color: var(--graph); }
 .notdstv b { font-family: "Barlow Condensed", sans-serif; font-size: 22px; letter-spacing: .1em;
   color: var(--punch); }
-.overlay-tl { position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; }
+.overlay-tl { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap;
+  gap: 6px; pointer-events: none; }
+.overlay-tl > button { pointer-events: auto; }
+.vbtn.notes { margin-left: 10px; }
 .vbtn { font-family: "Barlow Condensed", sans-serif; font-size: 11px; letter-spacing: .14em;
   text-transform: uppercase; padding: 6px 11px; cursor: pointer; color: var(--graph);
   background: rgba(11,23,35,.75); border: 1px solid var(--rule); }
