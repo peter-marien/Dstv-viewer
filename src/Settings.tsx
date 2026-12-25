@@ -66,7 +66,7 @@ function UpdateSettings({ updates }: { updates: Updates }) {
       <div className="updates">
         <label>
           Check for updates
-          <select value={interval} disabled={!state.supported} onChange={(e) => changeInterval(Number(e.target.value))}>
+          <select value={interval} onChange={(e) => changeInterval(Number(e.target.value))}>
             {UPDATE_INTERVALS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
@@ -76,7 +76,7 @@ function UpdateSettings({ updates }: { updates: Updates }) {
       <p className="note">
         {state.supported
           ? "The app also checks when it starts, unless this is set to never. New versions come from GitHub."
-          : "Automatic checks only work in the installed Windows app."}
+          : "Your choice is kept, but automatic checks only run in the installed Windows app."}
       </p>
     </fieldset>
   );

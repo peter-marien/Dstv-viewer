@@ -318,7 +318,6 @@ button.itemtext { cursor: pointer; }
 .updates label { display: flex; align-items: center; gap: 12px; }
 .updates select { padding: 8px 10px; font: inherit; color: var(--chalk);
   background: var(--paper); border: 1px solid var(--rule); }
-.updates select:disabled { opacity: .5; }
 .themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 12px; }
 .theme { border: 1px solid var(--rule); background: var(--paper); cursor: pointer; }
 .theme:hover { border-color: var(--graph); }
