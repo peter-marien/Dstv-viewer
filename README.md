@@ -207,7 +207,8 @@ src/
   PanelSection.jsx  a collapsible sidebar section
   ItemList.jsx    the items in a sidebar section, with show/hide buttons
   items.js        everything in the file, grouped for the sidebar - no React
-  IconBar.jsx     icons on the far left: open parts, open folder, the recent list
+  IconBar.jsx     icons on the far left: open parts, open folder, the recent list, shortcuts
+  shortcuts.js    every shortcut and what it does; a test checks it against the menu - no React
   files.js        the set of open files: reducer, sorting, filtering - no React
   Viewport.jsx    three.js scene, geometry build, picking
   SourceTab.jsx   raw file view
@@ -247,6 +248,7 @@ Electron window.
 - **Export PNG** (`Ctrl/Cmd+E`) writes the current 3D view.
 - `Ctrl/Cmd+1` / `2` switch tabs; `Ctrl/Cmd+I`, `F`, `T`, `R` show the front
   left, front, top and right view. The other views have buttons above the model.
+- The keyboard icon at the bottom of the icon bar lists every shortcut and what it does.
 
 ## Notes for packaging
 
