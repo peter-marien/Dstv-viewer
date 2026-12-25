@@ -6,6 +6,10 @@
   "author": "Peter",
   "license": "MIT",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/peter-marien/Dstv-viewer.git"
+  },
   "type": "module",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -16,10 +20,10 @@
     "typecheck": "tsc",
     "build": "tsc && vite build",
     "start": "npm run build && electron .",
-    "dist": "npm run build && electron-builder",
-    "dist:win": "npm run build && electron-builder --win",
-    "dist:mac": "npm run build && electron-builder --mac",
-    "dist:linux": "npm run build && electron-builder --linux"
+    "dist": "npm run build && electron-builder --publish never",
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:linux": "npm run build && electron-builder --linux --publish never"
   },
   "engines": {
     "node": ">=26.13.0 <27"
@@ -28,6 +32,7 @@
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
+    "electron-updater": "^6.8.11",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.160.1"
@@ -50,6 +55,13 @@
     "typescript": "~6.0.3",
     "vite": "^8.3.6",
     "vite-plugin-electron": "^1.2.0"
+  },
+  "overrides": {
+    "cross-spawn@^7": "^7.1.2",
+    "minimatch@^9.0.3": "^11.0.23",
+    "minimatch@^10.2.5": "^11.0.23",
+    "semver@~7.7.3": "^7.8.6",
+    "tar@^7": "^8.2.1"
   },
   "build": {
     "appId": "be.peter.dstvviewer",
@@ -90,19 +102,14 @@
           "arch": [
             "x64"
           ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
         }
       ]
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "perMachine": false
+      "perMachine": false,
+      "artifactName": "DSTV-Viewer-Setup-${version}.${ext}"
     },
     "mac": {
       "target": [
@@ -117,6 +124,11 @@
         "deb"
       ],
       "category": "Graphics"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "peter-marien",
+      "repo": "Dstv-viewer"
     }
   }
 }

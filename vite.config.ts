@@ -9,7 +9,11 @@ export default defineConfig(({ mode }) => ({
     react(),
     // `npm run dev:web` serves the page alone, for a browser
     mode !== "web" && electron({
-      main: { entry: "electron/main.ts" },
+      main: {
+        entry: "electron/main.ts",
+        // packed as it is, with its own dependencies
+        vite: { build: { rolldownOptions: { external: ["electron-updater"] } } },
+      },
       preload: {
         input: "electron/preload.ts",
         // a sandboxed preload script cannot be an ES module

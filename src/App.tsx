@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useReducer, useRef, useCallback } from "react";
 import type { DragEvent } from "react";
+import { version } from "../package.json";
 import Viewport from "./Viewport.tsx";
 import type { Orbit, ViewportApi } from "./Viewport.tsx";
 import SourceTab from "./SourceTab.tsx";
@@ -18,6 +19,8 @@ import { DEFAULT_VIEW, VIEWS } from "./views.ts";
 import { currentFile, filesReducer, initialFiles, parsePart, visibleFiles } from "./files.ts";
 import type { PartSource } from "./files.ts";
 import { useTheme } from "./useTheme.ts";
+import { useUpdates } from "./useUpdates.ts";
+import UpdateNotice from "./UpdateNotice.tsx";
 
 /** Present only when running inside the Electron shell. */
 const shell = typeof window !== "undefined" ? window.dstv : undefined;
@@ -62,6 +65,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("model");
   const partTab = useRef<Tab>("model");
   const appearance = useTheme(shell);
+  const updates = useUpdates(shell);
   const [view, setView] = useState({ name: DEFAULT_VIEW, t: 0 });
   const [showLabels, setShowLabels] = useState(true);
   const [folded, setFolded] = useState<Record<string, boolean>>({});
@@ -230,7 +234,7 @@ export default function App() {
             </svg>
           </span>
           <div className="brandtext">
-            <h1>DSTV Part Viewer</h1>
+            <h1>DSTV Part Viewer <span className="version">v{version}</span></h1>
             <p title={filepath || filename}>
               {isDstv
                 ? `${model.header.profile} · ${model.header.grade} · piece ${model.header.piece}`
@@ -254,6 +258,9 @@ export default function App() {
         </div>
       </header>
 
+      {updates?.notice && <UpdateNotice version={updates.notice} onNotes={updates.showNotes}
+        onInstall={updates.install} onLater={updates.dismiss} />}
+
       {isDstv && model.warnings.length > 0 && (
         <div className="warn">{model.warnings.map((w, i) => <span key={i}>{w}</span>)}</div>
       )}
@@ -274,7 +281,7 @@ export default function App() {
 
         <main className={tab === "model" ? "body split" : "body"}>
           {tab === "settings" ? (
-            <Settings theme={appearance.setting} onTheme={appearance.change} onClose={closeSettings} />
+            <Settings theme={appearance.setting} onTheme={appearance.change} updates={updates} onClose={closeSettings} />
           ) : tab === "model" ? (
             <>
               {isDstv && <aside className="panel">
