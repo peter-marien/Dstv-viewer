@@ -79,6 +79,22 @@ export function toNum(token) {
   return m ? parseFloat(m[0]) : 0;
 }
 
+/**
+ * Splits a data row of numbers. The standard lets a letter separate two values as
+ * well as a space, so "v100.00u100.00s18.0" is face v, 100, 100 and 18.
+ * `tags[i]` is the letter that follows number i, if there is one.
+ */
+export function readRow(text) {
+  const tokens = text.match(/[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)|[a-z]+/gi) || [];
+  const face = /^[a-z]$/i.test(tokens[0] || "") ? tokens.shift().toLowerCase() : null;
+  const nums = [], tags = [];
+  tokens.forEach((t) => {
+    if (/\d/.test(t)) nums.push(Number(t.replace(",", ".")));
+    else if (nums.length) tags[nums.length - 1] ??= t.toLowerCase();
+  });
+  return { face, nums, tags };
+}
+
 const PROFILE_CODES = ["I", "L", "U", "B", "RU", "RO", "M", "C", "T", "SO"];
 
 function normalizeProfileCode(raw) {
@@ -196,25 +212,22 @@ export function parseDSTV(text) {
   blocks.filter((b) => b.code === "BO").forEach((b) => {
     let face = "v";
     b.rows.forEach((row) => {
-      const parts = row.text.split(/\s+/).filter(Boolean);
-      let p = 0;
-      if (/^[a-z]$/i.test(parts[0])) { face = parts[0].toLowerCase(); p = 1; }
-      const diameter = toNum(parts[p + 2]);
+      const r = readRow(row.text);
+      if (r.face) face = r.face;
+      const [x = 0, y = 0, diameter = 0, depth = 0, slotTravel = 0, slotWidth = 0, slotAngle = 0] = r.nums;
       if (!diameter) return;
-      const slotTravel = toNum(parts[p + 4]);
-      const slotWidth = toNum(parts[p + 5]);
       const width = slotWidth > 0 ? slotWidth : diameter;
       const slotted = slotTravel > 0;
       holes.push({
         id: holes.length,
         face,
-        x: toNum(parts[p]),
-        y: toNum(parts[p + 1]),
+        x,
+        y,
         diameter,
-        depth: toNum(parts[p + 3]),
+        depth,
         slotTravel,
         slotWidth: width,
-        slotAngle: toNum(parts[p + 6]),
+        slotAngle,
         slotted,
         totalLength: slotted ? slotTravel + width : diameter,
         line: row.idx,
@@ -230,11 +243,11 @@ export function parseDSTV(text) {
     const pts = [];
     let hasArc = false;
     b.rows.forEach((row) => {
-      const parts = row.text.split(/\s+/).filter(Boolean);
-      let p = 0;
-      if (/^[a-z]$/i.test(parts[0])) { face = parts[0].toLowerCase(); p = 1; }
-      if (toNum(parts[p + 2]) !== 0) hasArc = true;
-      pts.push({ x: toNum(parts[p]), y: toNum(parts[p + 1]) });
+      const r = readRow(row.text);
+      if (r.face) face = r.face;
+      const [x = 0, y = 0, radius = 0] = r.nums;
+      if (radius !== 0) hasArc = true;
+      pts.push({ x, y });
     });
     if (pts.length >= 3) {
       const first = pts[0], last = pts[pts.length - 1];
@@ -252,13 +265,18 @@ export function parseDSTV(text) {
   // Post-processors differ in how many numeric fields sit between y and the
   // text (4 or 5 in practice), so read the numbers up front and take angle and
   // height from the end of that run. Coordinates may carry a reference suffix
-  // such as "737.88u".
+  // such as "737.88u", which also separates values: "v1150.00u210.00".
   const markings = [];
   const NUM = /^-?\d+(?:[.,]\d+)?[a-z]?$/i;
+  const spaced = (text) => text
+    .replace(/^([a-z])(?=-?\d)/i, "$1 ")
+    .replace(/^((?:[a-z]\s+)?-?\d+(?:[.,]\d+)?[a-z])(?=-?\d)/i, "$1 ")
+    // the height may run into the text through its r or z flag: "10rB-101"
+    .replace(/^((?:[a-z]\s+)?(?:-?\d+(?:[.,]\d+)?[a-z]?\s+){3}\d+(?:[.,]\d+)?[rz])(?=\S)/i, "$1 ");
   blocks.filter((b) => b.code === "SI").forEach((b) => {
     let face = "v";
     b.rows.forEach((row) => {
-      const parts = row.text.split(/\s+/).filter(Boolean);
+      const parts = spaced(row.text).split(/\s+/).filter(Boolean);
       let p = 0;
       if (/^[a-z]$/i.test(parts[0])) { face = parts[0].toLowerCase(); p = 1; }
       const rest = parts.slice(p);
