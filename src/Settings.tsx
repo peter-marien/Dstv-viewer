@@ -1,6 +1,17 @@
 import { PALETTES, THEMES } from "./theme.ts";
 import type { Palette } from "./theme.ts";
 import type { ThemeSetting } from "../electron/api.ts";
+import type { Updates } from "./useUpdates.ts";
+
+/** In minutes; electron/settings.ts accepts the same ones. */
+const UPDATE_INTERVALS = [
+  { value: 15, label: "Every 15 minutes" },
+  { value: 30, label: "Every 30 minutes" },
+  { value: 60, label: "Every hour" },
+  { value: 240, label: "Every 4 hours" },
+  { value: 1440, label: "Daily" },
+  { value: 0, label: "Never, only when I ask" },
+];
 
 /** A small drawing of the app: header, sidebar and a beam. */
 function Miniature({ colors: c }: { colors: Palette }) {
@@ -32,13 +43,52 @@ function Preview({ id }: { id: ThemeSetting }) {
   );
 }
 
+/** What came of the last check, in words. */
+function updateStatus({ phase, version }: Updates["state"]) {
+  switch (phase) {
+    case "checking": return "Checking…";
+    case "current": return "You have the latest version.";
+    case "downloading": return `Downloading version ${version}…`;
+    case "ready": return `Version ${version} is ready. It is installed when you quit.`;
+    case "failed": return "Could not check for updates. Are you online?";
+    default: return "";
+  }
+}
+
+function UpdateSettings({ updates }: { updates: Updates }) {
+  const { state, interval, changeInterval, check } = updates;
+  const busy = state.phase === "checking" || state.phase === "downloading";
+  return (
+    <fieldset disabled={!state.supported}>
+      <legend>Updates</legend>
+      <div className="updates">
+        <label>
+          Check for updates
+          <select value={interval} onChange={(e) => changeInterval(Number(e.target.value))}>
+            {UPDATE_INTERVALS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <button className="ghost" disabled={busy} onClick={check}>Check now</button>
+        <span role="status">{updateStatus(state)}</span>
+      </div>
+      <p className="note">
+        {state.supported
+          ? "The app also checks when it starts, unless this is set to never. New versions come from GitHub."
+          : "Only the installed Windows app can update itself."}
+      </p>
+    </fieldset>
+  );
+}
+
 interface SettingsProps {
   theme: ThemeSetting;
   onTheme: (theme: ThemeSetting) => void;
+  /** Not in a browser. */
+  updates: Updates | null;
   onClose: () => void;
 }
 
-export default function Settings({ theme, onTheme, onClose }: SettingsProps) {
+export default function Settings({ theme, onTheme, updates, onClose }: SettingsProps) {
   return (
     <div className="settings">
       <div className="settings-head">
@@ -60,6 +110,7 @@ export default function Settings({ theme, onTheme, onClose }: SettingsProps) {
         </div>
         <p className="note">System follows the light or dark setting of your computer. Exported images use the same colours as the model on screen.</p>
       </fieldset>
+      {updates && <UpdateSettings updates={updates} />}
     </div>
   );
 }

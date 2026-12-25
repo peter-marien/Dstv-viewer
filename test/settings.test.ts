@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createSettings, THEMES as STORED_THEMES, WINDOW_COLORS } from "../electron/settings.ts";
+import { createSettings, THEMES as STORED_THEMES, UPDATE_INTERVALS, WINDOW_COLORS } from "../electron/settings.ts";
 import { PALETTES, resolveTheme, THEMES } from "../src/theme.ts";
 import type { Palette, Theme } from "../src/theme.ts";
 
@@ -31,6 +31,24 @@ test("an unknown theme is refused, and a damaged file gives the defaults", (t) =
     fs.writeFileSync(file, text);
     assert.equal(createSettings(file).get().theme, "system");
   }
+});
+
+test("the update interval starts at an hour and is kept beside the theme", (t) => {
+  const file = tempFile(t);
+  const settings = createSettings(file);
+  assert.equal(settings.get().updateInterval, 60);
+  assert.equal(settings.setUpdateInterval(7), false);
+  assert.equal(settings.setUpdateInterval(0), true);
+  settings.setTheme("dark");
+  assert.deepEqual(createSettings(file).get(), { theme: "dark", updateInterval: 0 });
+  fs.writeFileSync(file, '{"theme":"dark"}');
+  assert.deepEqual(createSettings(file).get(), { theme: "dark", updateInterval: 60 });
+});
+
+test("the settings screen offers the intervals that can be stored", () => {
+  const screen = fs.readFileSync(new URL("../src/Settings.tsx", import.meta.url), "utf8");
+  const offered = [...screen.matchAll(/\{ value: (\d+), label/g)].map((m) => Number(m[1]));
+  assert.deepEqual(offered, [...UPDATE_INTERVALS]);
 });
 
 test("only system looks at the system", () => {

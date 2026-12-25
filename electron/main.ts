@@ -1,11 +1,15 @@
-import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, shell } from "electron";
+import { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, powerMonitor, shell } from "electron";
 import type { MenuItemConstructorOptions } from "electron";
+import electronUpdater from "electron-updater";
 import path from "node:path";
 import fs from "node:fs/promises";
 import type { AppInfo, OpenedFiles } from "./api.ts";
 import { collectParts, pathsFromArgv } from "./parts.ts";
 import { createRecent } from "./recent.ts";
 import { createSettings, WINDOW_COLORS } from "./settings.ts";
+import { createUpdates } from "./updates.ts";
+
+const RELEASES = "https://github.com/peter-marien/Dstv-viewer/releases";
 
 /** Set by vite-plugin-electron under `npm run dev`. */
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
@@ -23,6 +27,7 @@ let queued: string[] = [];
 let queueTimer: NodeJS.Timeout | undefined;
 let recent: ReturnType<typeof createRecent>;
 let settings: ReturnType<typeof createSettings>;
+let updates: ReturnType<typeof createUpdates>;
 
 /** Folders with more parts than this ask before opening. */
 const FOLDER_CONFIRM_ABOVE = 10;
@@ -304,6 +309,18 @@ ipcMain.handle("settings:set-theme", (_e, theme) => {
   if (settings.setTheme(theme)) nativeTheme.themeSource = theme;
 });
 
+ipcMain.handle("settings:set-update-interval", (_e, minutes: number) => {
+  if (settings.setUpdateInterval(minutes)) updates.schedule(minutes);
+});
+
+ipcMain.handle("updates:get", () => updates.get());
+ipcMain.handle("updates:check", () => updates.check());
+ipcMain.handle("updates:install", () => updates.install());
+ipcMain.handle("updates:notes", () => {
+  const { version } = updates.get();
+  return shell.openExternal(version ? `${RELEASES}/tag/v${version}` : RELEASES);
+});
+
 ipcMain.handle("file:save-png", async (_e, { dataUrl, suggestedName }: { dataUrl: string; suggestedName: string }) => {
   const res = await dialog.showSaveDialog(win!, {
     title: "Export view as PNG",
@@ -348,6 +365,15 @@ if (!app.requestSingleInstanceLock()) {
     settings = createSettings(path.join(app.getPath("userData"), "settings.json"));
     nativeTheme.themeSource = settings.get().theme;
     nativeTheme.on("updated", applyWindowColors);
+    // only the Windows installer can be replaced by a newer one
+    const canUpdate = app.isPackaged && process.platform === "win32";
+    updates = createUpdates(canUpdate ? electronUpdater.autoUpdater : null,
+      (state) => win?.webContents.send("updates:changed", state));
+    updates.schedule(settings.get().updateInterval);
+    updates.start();
+    powerMonitor.on("resume", updates.wake);
+    app.once("before-quit", updates.stop);
+
     buildMenu();
     createWindow();
     queuePaths(pathsFromArgv(process.argv, process.cwd()));

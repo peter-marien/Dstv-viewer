@@ -4,6 +4,16 @@ export type ThemeSetting = "system" | "light" | "dark";
 
 export interface Settings {
   theme: ThemeSetting;
+  /** Minutes between checks for a new version; 0 is never. */
+  updateInterval: number;
+}
+
+export interface UpdateState {
+  /** Only the installed Windows app can update itself. */
+  supported: boolean;
+  phase: "idle" | "checking" | "current" | "downloading" | "ready" | "failed";
+  /** The new version, while downloading and when ready. */
+  version: string | null;
 }
 
 /** A part as read from disk; `key` is the identity of its path. */
@@ -48,6 +58,12 @@ export interface DstvApi {
   onRecentChanged: Subscribe<RecentEntry[]>;
   getSettings(): Promise<Settings>;
   setTheme(theme: ThemeSetting): Promise<void>;
+  setUpdateInterval(minutes: number): Promise<void>;
+  getUpdateState(): Promise<UpdateState>;
+  onUpdateChanged: Subscribe<UpdateState>;
+  checkForUpdates(): Promise<void>;
+  installUpdate(): Promise<void>;
+  showReleaseNotes(): Promise<void>;
   savePng(dataUrl: string, suggestedName: string): Promise<string | null>;
   appInfo(): Promise<AppInfo>;
   onFilesOpened: Subscribe<OpenedFiles>;

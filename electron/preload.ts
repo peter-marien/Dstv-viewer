@@ -10,7 +10,7 @@ const subscribe = <T>(channel: string) => (cb: (payload: T) => void) => {
 
 /**
  * Deliberately narrow surface: the renderer can ask for parts to be opened,
- * save a PNG and keep the settings, and nothing else. No fs, no path, no ipcRenderer leak. Every way of
+ * save a PNG, keep the settings and update the app, and nothing else. No fs, no path, no ipcRenderer leak. Every way of
  * opening parts answers through onFilesOpened.
  */
 const api: DstvApi = {
@@ -33,9 +33,18 @@ const api: DstvApi = {
   clearRecent: () => ipcRenderer.invoke("recent:clear"),
   onRecentChanged: subscribe("recent:changed"),
 
-  /** The settings: {theme: "system"|"light"|"dark"}. */
+  /** The settings, see api.ts. */
   getSettings: () => ipcRenderer.invoke("settings:get"),
   setTheme: (theme) => ipcRenderer.invoke("settings:set-theme", theme),
+
+  setUpdateInterval: (minutes) => ipcRenderer.invoke("settings:set-update-interval", minutes),
+
+  /** Updating the app. */
+  getUpdateState: () => ipcRenderer.invoke("updates:get"),
+  onUpdateChanged: subscribe("updates:changed"),
+  checkForUpdates: () => ipcRenderer.invoke("updates:check"),
+  installUpdate: () => ipcRenderer.invoke("updates:install"),
+  showReleaseNotes: () => ipcRenderer.invoke("updates:notes"),
 
   /** Native save dialog for a PNG data URL. Resolves to the written path or null. */
   savePng: (dataUrl, suggestedName) =>
