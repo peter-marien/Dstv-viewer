@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import * as THREE from "three";
 import { rect, PALETTE as C } from "./dstv.js";
 import { sectionOf, headerCuts, plateOutline, outerContour, sawAngles } from "./section.js";
+import { VIEWS } from "./views.js";
 
 /* ------------------------------------------------------------------ */
 /*  Shape helpers                                                      */
@@ -461,13 +462,7 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
   useEffect(() => {
     const s = stateRef.current;
     if (!ready || !s.orbit || !view) return;
-    const presets = {
-      iso: { theta: -0.72, phi: 1.18 },
-      front: { theta: 0, phi: Math.PI / 2 },
-      top: { theta: 0, phi: 0.12 },
-      end: { theta: Math.PI / 2, phi: Math.PI / 2 },
-    };
-    const p = presets[view.name];
+    const p = VIEWS.find((v) => v.name === view.name);
     if (p) { s.orbit.theta = p.theta; s.orbit.phi = p.phi; s.applyCamera(); }
   }, [ready, view]);
 
