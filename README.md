@@ -191,6 +191,7 @@ electron/
   parts.ts        paths and folders to part contents - no Electron
   recent.ts       the Open Recent list - no Electron
   settings.ts     the settings file and the window colours per theme - no Electron
+  updates.ts      when to look for a new version, and how far that is - no Electron
   api.ts          the types of what the shell offers the page
   preload.ts      contextBridge - open parts, recent list, settings, save PNG, event subscriptions
 src/
@@ -203,6 +204,8 @@ src/
   items.ts        everything in the file, grouped for the sidebar - no React
   IconBar.tsx     icons on the far left: open parts, open folder, the recent list, shortcuts, settings
   Settings.tsx    the settings screen
+  UpdateNotice.tsx  the bar that offers a new version
+  useUpdates.ts   updating the app: the state, the interval and what was put off
   useTheme.ts     the appearance setting: reads, stores and applies it
   theme.ts        the light and dark colours of the 3D view - no React
   shortcuts.ts    every shortcut and what it does; a test checks it against the menu - no React
@@ -225,9 +228,10 @@ CLI or test harness directly.
 
 `contextIsolation` on, `nodeIntegration` off, `sandbox` on. The renderer reaches
 the filesystem only through the `window.dstv` bridge in `preload.ts` — open
-dialogs, open dropped paths, the recent list, the settings, save a PNG, app info, and event
-subscriptions for opened files, recent list changes and menu commands; there is no `fs` or `ipcRenderer` on `window`. A CSP in `index.html` restricts script
-and font sources to the bundle, so the app loads nothing from the internet. External links open in the system browser rather than in an
+dialogs, open dropped paths, the recent list, the settings, save a PNG, app info, updates, and event
+subscriptions for opened files, recent list changes, updates and menu commands; there is no `fs` or `ipcRenderer` on `window`. A CSP in `index.html` restricts script
+and font sources to the bundle, so the page loads nothing from the internet. Only the main process goes online, to look for
+new versions on GitHub; that can be turned off in the settings. External links open in the system browser rather than in an
 Electron window.
 
 ## Desktop integration
@@ -250,8 +254,32 @@ Electron window.
   system, which follows the operating system and is the default. It is kept in `settings.json`
   in the app's user data folder, or in the browser's local storage without the Electron shell.
 
+## Updates
+
+The installed Windows app looks for a newer [release](https://github.com/peter-marien/Dstv-viewer/releases)
+when it starts, after the computer wakes, and every hour or at the interval chosen in the
+settings. It downloads the new version and then shows a bar with **Restart now** and **Later**;
+put off, it is installed when the app quits. A failed check is tried again three times and is
+only mentioned in the settings. **Never** also skips the check at the start; **Check now** always
+works. A version from before this feature has to be replaced by hand once.
+
+The installer is not signed. Windows may warn when it is downloaded and run by hand, and an
+update is checked against the release on GitHub, not against a certificate.
+
+## Releasing a new version
+
+`ci.yml` runs on every push and pull request to `main`: lint, tests, types, and building the
+installer without publishing it. To release:
+
+1. Push the changes to `main`.
+2. On GitHub, open **Actions > Release > Run workflow** on `main` and enter `patch`, `minor`,
+   `major` or a version such as `1.2.0`. It runs CI, raises the version, builds the installer,
+   pushes the version commit and tag, and makes a draft release.
+3. Edit the notes of the draft, which start as the list of commits, and publish it. Installed
+   apps only see it from then on.
+
 ## Notes for packaging
 
-`build/` is where electron-builder looks for icons. Drop in `icon.ico` (256×256),
-`icon.icns` and a 512×512 `icon.png` before running `npm run dist`, or it falls
-back to the default Electron icon.
+`build/` is where electron-builder looks for icons. `icon.ico` is drawn from `icon.svg`. macOS
+and Linux still need an `icon.icns` and a 512×512 `icon.png`, or they get the default Electron
+icon. Only the Windows installer is released; the other platforms can be built by hand.

@@ -1,0 +1,81 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      new-version:
+        description: "Version bump target (patch, minor, major, or explicit x.y.z)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Draft release
+    needs: validate
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check the branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases are made from main, not from $GITHUB_REF_NAME."
+          exit 1
+
+      # the validated commit, with the history for the release notes
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Bump version and create commit and tag
+        env:
+          NEW_VERSION: ${{ inputs.new-version }}
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          git log --no-merges --reverse --format='- %s' ${previous:+"$previous.."}HEAD > "$RUNNER_TEMP/notes.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm version "$NEW_VERSION" -m "Bump version to %s"
+          echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+
+      - name: Build installer and update metadata
+        run: npm run dist:win
+
+      # only now, so that a failed build leaves no version behind
+      - name: Push version commit and tag
+        run: git push --atomic origin HEAD:main "v$VERSION"
+
+      # installed apps see the release once the draft is published
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" --draft --verify-tag --title "$VERSION" \
+            --generate-notes --notes-file "$RUNNER_TEMP/notes.md" \
+            "release/DSTV-Viewer-Setup-$VERSION.exe" \
+            "release/DSTV-Viewer-Setup-$VERSION.exe.blockmap" \
+            release/latest.yml
