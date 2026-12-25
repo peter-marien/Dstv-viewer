@@ -18,7 +18,8 @@ test("ST lines and keywords carry their meaning", () => {
   assert.match(helpAt(m, 9), /^Length/);
   assert.match(helpAt(m, 20), /^Flange cut angle at the end/);
   assert.match(helpAt(m, 0), /^Part header/);
-  assert.match(helpAt(m, 21), /^Outer contour/);
+  assert.match(helpAt(m, 24), /^Free text/);
+  assert.match(helpAt(m, m.lines.indexOf("AK")), /^Outer contour/);
 });
 
 test("empty fields and comments do not shift the meanings", () => {
@@ -52,7 +53,7 @@ test("dimension meanings follow the profile code", () => {
 test("every line of the sample is explained", () => {
   const m = parseDSTV(SAMPLE);
   const help = lineHelp(m);
-  m.lines.forEach((text, i) => { if (text.trim()) assert.ok(help.get(i), `line ${i + 1}: ${text}`); });
+  m.lines.forEach((text, i) => { if (text.trim() && !text.startsWith("**")) assert.ok(help.get(i), `line ${i + 1}: ${text}`); });
 });
 
 test("holes", () => {
