@@ -6,37 +6,28 @@ alongside it.
 
 ## Running it
 
+Needs Node 26, see `.nvmrc`.
+
 ```bash
 npm install
 
-npm run dev     # Vite dev server + Electron with hot reload
-npm start       # production build, then run Electron against it
-npm test        # unit tests for the file set, folder reading and recent list
-npm run dist    # build installers into release/
+npm run dev        # Vite dev server + Electron with hot reload
+npm start          # production build, then run Electron against it
+npm test           # unit tests
+npm run lint       # ESLint, warnings count as errors
+npm run typecheck  # TypeScript
+npm run dist       # build installers into release/
 ```
 
 `npm run dist:win`, `dist:mac` and `dist:linux` target one platform. Cross-building
 a Windows installer from Linux needs Wine; building on the target OS is simpler.
 
-`npx vite` on its own serves the renderer at http://127.0.0.1:5173 in any browser.
+`npm run dev:web` serves the renderer at http://127.0.0.1:5173 in any browser.
 Without the Electron shell, **Open parts** uses the browser's file picker, and the
 native menu, file associations, opening folders and the recent list are not available.
 
-### If Electron fails to start
-
-`Electron failed to install correctly` means the Electron binary was never
-downloaded into `node_modules/electron/dist`. The `electron` package fetches it in
-an install script, which does not run when:
-
-- dependencies were installed with `--ignore-scripts`, or
-- your npm only runs install scripts for allowed packages (`allowScripts`) and
-  `electron` is not on that list — `npm install-scripts ls` shows what is waiting.
-
-Allow the script, or run it by hand with `node node_modules/electron/install.js`.
-If `dist/` then holds only a `locales` folder, the download worked but the unzip
-stopped early; this happened on Node 26. Use Node 22 LTS, or unzip the cached
-archive from `%LOCALAPPDATA%\electron\Cache` into `node_modules/electron/dist` and
-write `electron.exe` (no newline) to `node_modules/electron/path.txt`.
+Electron downloads its binary the first time it runs. If that went wrong, run
+`npx install-electron`.
 
 ## What it shows
 
@@ -157,7 +148,7 @@ angles instead (web start/end, flange start/end), treating each end as one plane
 cut. Angles are positive counter-clockwise, the web angle in the front view and the
 flange angle in the bottom view, as the DSTV standard draws them: a positive start
 angle and a negative end angle both shorten the part at web y = 0 / flange y = 0.
-x = 0 is the outermost point. See `headerCuts` in `src/section.js`.
+x = 0 is the outermost point. See `headerCuts` in `src/section.ts`.
 
 The sidebar note under the angles says which source was used.
 
@@ -184,7 +175,7 @@ outside the part. Markings render green, powder marks (`PU`) blue and punch mark
   banner when a file uses them.
 - Holes are drawn as coloured solids sitting in the plate, not boolean-subtracted
   bores. Real subtraction needs a CSG pass — `three-bvh-csg` would slot in at the
-  hole loop in `src/Viewport.jsx`.
+  hole loop in `src/Viewport.tsx`.
 - Flanges have constant thickness; the taper of UPN and INP flanges is not drawn.
 - Contours on round profiles (`RO`, `RU`) and special profiles (`SO`) are ignored.
 - The camera stops just short of looking exactly straight up or down, so the top and
@@ -196,42 +187,44 @@ outside the part. Markings render green, powder marks (`PU`) blue and punch mark
 
 ```
 electron/
-  main.cjs        main process: window, menu, dialogs, file associations, argv
-  parts.cjs       paths and folders to part contents - no Electron
-  recent.cjs      the Open Recent list - no Electron
-  settings.cjs    the settings file and the window colours per theme - no Electron
-  preload.cjs     contextBridge - open parts, recent list, settings, save PNG, event subscriptions
+  main.ts         main process: window, menu, dialogs, file associations, argv
+  parts.ts        paths and folders to part contents - no Electron
+  recent.ts       the Open Recent list - no Electron
+  settings.ts     the settings file and the window colours per theme - no Electron
+  api.ts          the types of what the shell offers the page
+  preload.ts      contextBridge - open parts, recent list, settings, save PNG, event subscriptions
 src/
-  main.jsx        React entry
-  App.jsx         shell: tabs, sidebar, native wiring
-  FileList.jsx    the open files on the left
-  PanelSection.jsx  a collapsible sidebar section
-  ItemList.jsx    the items in a sidebar section, with show/hide buttons
-  items.js        everything in the file, grouped for the sidebar - no React
-  IconBar.jsx     icons on the far left: open parts, open folder, the recent list, shortcuts, settings
-  Settings.jsx    the settings screen
-  useTheme.js     the appearance setting: reads, stores and applies it
-  theme.js        the light and dark colours of the 3D view - no React
-  shortcuts.js    every shortcut and what it does; a test checks it against the menu - no React
-  files.js        the set of open files: reducer, sorting, filtering - no React
-  Viewport.jsx    three.js scene, geometry build, picking
-  SourceTab.jsx   raw file view
-  dstv.js         parser and geometry helpers - no React, no three.js
-  lineHelp.js     explains each source line in words - no React
-  section.js      cross-section per profile code, header saw cuts - no React, no three.js
-  views.js        preset camera directions
-  sample.js       built-in demo part
+  main.tsx        React entry
+  App.tsx         shell: tabs, sidebar, native wiring
+  FileList.tsx    the open files on the left
+  PanelSection.tsx  a collapsible sidebar section
+  ItemList.tsx    the items in a sidebar section, with show/hide buttons
+  EyeButton.tsx   shows or hides something in the model
+  items.ts        everything in the file, grouped for the sidebar - no React
+  IconBar.tsx     icons on the far left: open parts, open folder, the recent list, shortcuts, settings
+  Settings.tsx    the settings screen
+  useTheme.ts     the appearance setting: reads, stores and applies it
+  theme.ts        the light and dark colours of the 3D view - no React
+  shortcuts.ts    every shortcut and what it does; a test checks it against the menu - no React
+  files.ts        the set of open files: reducer, sorting, filtering - no React
+  Viewport.tsx    three.js scene, geometry build, picking
+  SourceTab.tsx   raw file view
+  dstv.ts         parser and geometry helpers - no React, no three.js
+  lineHelp.ts     explains each source line in words - no React
+  section.ts      cross-section per profile code, header saw cuts - no React, no three.js
+  views.ts        preset camera directions
+  sample.ts       built-in demo part
   index.css       all styling
 test/             node --test suites
 ```
 
-`src/dstv.js` has no dependency on React or three.js, so it can be reused in a
+`src/dstv.ts` has no dependency on React or three.js, so it can be reused in a
 CLI or test harness directly.
 
 ## Security posture
 
 `contextIsolation` on, `nodeIntegration` off, `sandbox` on. The renderer reaches
-the filesystem only through the `window.dstv` bridge in `preload.cjs` — open
+the filesystem only through the `window.dstv` bridge in `preload.ts` — open
 dialogs, open dropped paths, the recent list, the settings, save a PNG, app info, and event
 subscriptions for opened files, recent list changes and menu commands; there is no `fs` or `ipcRenderer` on `window`. A CSP in `index.html` restricts script
 and font sources to the bundle, so the app loads nothing from the internet. External links open in the system browser rather than in an
