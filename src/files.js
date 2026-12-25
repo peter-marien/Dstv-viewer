@@ -4,6 +4,7 @@ import { parseDSTV } from "./dstv.js";
 import { SAMPLE } from "./sample.js";
 
 const SAMPLE_ID = "sample";
+const NOTHING_HIDDEN = new Set();
 const natural = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
 /**
@@ -23,6 +24,7 @@ export function parsePart({ key, path, name, text }) {
     isDstv,
     title: isDstv && piece !== "-" ? piece : name,
     selected: null,
+    hidden: NOTHING_HIDDEN,
     auto: false,
   };
 }
@@ -49,6 +51,11 @@ const matches = (file, filter) => {
 
 export const currentFile = (state) => state.files.find((f) => f.id === state.currentId);
 export const visibleFiles = (state) => state.files.filter((f) => matches(f, state.filter));
+
+const changeCurrent = (state, change) => ({
+  ...state,
+  files: state.files.map((f) => (f.id === state.currentId ? { ...f, ...change(f) } : f)),
+});
 
 /** With a path the path decides; without one, equal name and content is the same file. */
 const isSame = (a, b) => (a.key || b.key ? a.key === b.key : a.name === b.name && a.text === b.text);
@@ -124,10 +131,14 @@ export function filesReducer(state, action) {
     case "close-all": return { ...initialFiles(), nextId: state.nextId };
     case "filter": return { ...state, filter: action.text };
     case "select-hole":
-      return {
-        ...state,
-        files: state.files.map((f) => (f.id === state.currentId ? { ...f, selected: action.hole } : f)),
-      };
+      return changeCurrent(state, () => ({ selected: action.hole }));
+    // items are known by their source line, see items.js
+    case "hide-items":
+      return changeCurrent(state, (f) => {
+        const hidden = new Set(f.hidden);
+        action.lines.forEach((line) => (action.hide ? hidden.add(line) : hidden.delete(line)));
+        return { hidden };
+      });
     default: throw new Error(`Unknown action ${action.type}`);
   }
 }

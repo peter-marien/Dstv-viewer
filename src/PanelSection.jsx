@@ -1,7 +1,7 @@
 import React from "react";
 
-/** One sidebar section; its heading folds it away. `extra` stays visible when folded. */
-export default function PanelSection({ title, extra, grow, collapsed, onToggle, children }) {
+/** One sidebar section; its heading folds it away. `extra` and `action` stay visible when folded. */
+export default function PanelSection({ title, extra, action, grow, collapsed, onToggle, children }) {
   const className = collapsed ? "collapsed" : grow ? "grow" : undefined;
   return (
     <section className={className}>
@@ -11,6 +11,7 @@ export default function PanelSection({ title, extra, grow, collapsed, onToggle, 
           {title}
           {extra}
         </button>
+        {action}
       </h2>
       {!collapsed && children}
     </section>

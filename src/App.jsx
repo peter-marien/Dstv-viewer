@@ -4,7 +4,9 @@ import SourceTab from "./SourceTab.jsx";
 import FileList from "./FileList.jsx";
 import OpenMenu from "./OpenMenu.jsx";
 import PanelSection from "./PanelSection.jsx";
+import ItemList, { EyeButton } from "./ItemList.jsx";
 import { FACE_NAMES, PALETTE as C } from "./dstv.js";
+import { headerItems, sourceGroups } from "./items.js";
 import { sawAngles } from "./section.js";
 import { DEFAULT_VIEW, VIEWS } from "./views.js";
 import { currentFile, filesReducer, initialFiles, parsePart, visibleFiles } from "./files.js";
@@ -12,6 +14,9 @@ import { currentFile, filesReducer, initialFiles, parsePart, visibleFiles } from
 /** Present only when running inside the Electron shell. */
 const shell = typeof window !== "undefined" ? window.dstv : undefined;
 const isDesktop = Boolean(shell);
+
+/** Sidebar sections that start open; the others start folded, to keep these in reach. */
+const OPEN_SECTIONS = ["profile", "saw-angles", "BO", "SI"];
 
 /** The header dimensions that mean something for this kind of profile. */
 function profileDims(h) {
@@ -25,12 +30,6 @@ function profileDims(h) {
       ["Flange thk", h.flangeThk], ["Web thk", h.webThk],
     ];
   }
-}
-
-function holeLabel(h) {
-  if (!h.slotted) return `⌀${h.diameter}`;
-  const size = `${h.totalLength.toFixed(0)}×${h.totalWidth.toFixed(0)}`;
-  return `${h.rectangular ? "rect" : "slot"} ${size} @ ${h.slotAngle}°`;
 }
 
 /** "a.nc1, b.nc1 and 3 more" */
@@ -61,8 +60,10 @@ export default function App() {
   const toastTimer = useRef(0);
 
   const file = currentFile(state);
-  const { model, selected, isDstv, name: filename, path: filepath } = file;
+  const { model, selected, hidden, isDstv, name: filename, path: filepath } = file;
   const setSelected = useCallback((hole) => dispatch({ type: "select-hole", hole }), []);
+
+  const hideItems = useCallback((lines, hide) => dispatch({ type: "hide-items", lines, hide }), []);
 
   const flash = useCallback((msg) => {
     setToast(msg);
@@ -169,10 +170,19 @@ export default function App() {
   const cutsFromHeader = Boolean(webCuts.fromHeader || flangeCuts.fromHeader);
   const fmtCut = (c) => (c.angle < 0.05 ? "square" : `${c.angle.toFixed(1)}°`);
   /* kept here so a folded section stays folded across tabs and parts */
-  const fold = (id) => ({
-    collapsed: Boolean(folded[id]),
-    onToggle: () => setFolded((f) => ({ ...f, [id]: !f[id] })),
-  });
+  const fold = (id) => {
+    const collapsed = folded[id] ?? !OPEN_SECTIONS.includes(id);
+    return { collapsed, onToggle: () => setFolded((f) => ({ ...f, [id]: !collapsed })) };
+  };
+  const header = useMemo(() => headerItems(model), [model]);
+  const groups = useMemo(() => sourceGroups(model), [model]);
+  /* hides the whole group, or shows it again once nothing of it is visible */
+  const hideAll = (g) => {
+    const lines = g.items.filter((it) => it.drawn).map((it) => it.line);
+    if (!lines.length) return <span className="notdrawn" title="The model does not show these">not drawn</span>;
+    const allHidden = lines.every((l) => hidden.has(l));
+    return <EyeButton hidden={allHidden} what={`all ${g.title.toLowerCase()}`} onClick={() => hideItems(lines, !allHidden)} />;
+  };
   const sel = model.holes.find((h) => h.id === selected) || null;
 
   return (
@@ -247,6 +257,15 @@ export default function App() {
                   </dl>
                 </PanelSection>
 
+                <PanelSection title="Header" {...fold("header")}
+                  extra={<span className="counts">{header.length}</span>}>
+                  <dl className="specs">
+                    {header.map(({ line, label, value }) => (
+                      <div key={`${line}-${label}`} title={`line ${line + 1}`}><dt>{label}</dt><dd>{value}</dd></div>
+                    ))}
+                  </dl>
+                </PanelSection>
+
                 <PanelSection title="Saw angles" {...fold("saw-angles")}>
                   <div className="cutrow"><span>Web start</span><b>{fmtCut(webCuts.start)}</b></div>
                   <div className="cutrow"><span>Web end</span><b>{fmtCut(webCuts.end)}</b></div>
@@ -259,47 +278,25 @@ export default function App() {
                   </p>
                 </PanelSection>
 
-                {model.markings.length > 0 && (
-                  <PanelSection title="Markings" {...fold("markings")}>
-                    {model.markings.map((m) => (
-                      <div key={m.id} className="markrow" title={`line ${m.line + 1}`}>
-                        <span className="swatch" style={{ background: C.mark }} />
-                        <span className="hmain">{m.text}</span>
-                        <span className="hpos">
-                          {FACE_NAMES[m.face] || m.face} · x{m.x.toFixed(0)} y{m.y.toFixed(0)} · {m.size} mm
-                          {m.angle ? ` · ${m.angle}°` : ""}
-                        </span>
-                      </div>
-                    ))}
+                {groups.map((g) => (
+                  <PanelSection key={g.id} title={g.title} grow={g.id === "BO"} {...fold(g.id)}
+                    extra={g.id === "BO" ? (
+                      <span className="counts">
+                        <i style={{ background: C.punch }} />{roundCount}
+                        <i style={{ background: C.mill }} />{slotCount}
+                      </span>
+                    ) : <span className="counts">{g.items.length}</span>}
+                    action={hideAll(g)}>
+                    <div className="itemlist">
+                      <ItemList group={g} hidden={hidden} onHide={hideItems}
+                        selected={selected} onSelect={setSelected} />
+                    </div>
                   </PanelSection>
-                )}
-
-                <PanelSection title="Holes" grow {...fold("holes")}
-                  extra={(
-                    <span className="counts">
-                      <i style={{ background: C.punch }} />{roundCount}
-                      <i style={{ background: C.mill }} />{slotCount}
-                    </span>
-                  )}>
-                  <div className="holelist">
-                    {model.holes.length === 0 && <p className="note">No BO block in this file.</p>}
-                    {model.holes.map((h) => (
-                      <button key={h.id}
-                        className={`holerow ${h.id === selected ? "on" : ""}`}
-                        onClick={() => setSelected(h.id === selected ? null : h.id)}>
-                        <span className="swatch" style={{ background: h.slotted ? C.mill : C.punch }} />
-                        <span className="hmain">
-                          {holeLabel(h)}
-                        </span>
-                        <span className="hpos">{FACE_NAMES[h.face] || h.face} · x{h.x.toFixed(0)} y{h.y.toFixed(0)}</span>
-                      </button>
-                    ))}
-                  </div>
-                </PanelSection>
+                ))}
               </aside>}
 
               <div className="stage">
-                <Viewport model={isDstv ? model : null} selected={selected} onSelect={setSelected}
+                <Viewport model={isDstv ? model : null} selected={selected} hidden={hidden} onSelect={setSelected}
                   view={view} showLabels={showLabels}
                   onApi={(api) => { apiRef.current = api; }} />
 

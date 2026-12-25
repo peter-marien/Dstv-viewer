@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import * as THREE from "three";
 import { rect, PALETTE as C } from "./dstv.js";
-import { sectionOf, headerCuts, plateOutline, outerContour, sawAngles } from "./section.js";
+import { sectionOf, headerCuts, plateOutline, platePlan, sawAngles } from "./section.js";
 import { VIEWS } from "./views.js";
 
 /* ------------------------------------------------------------------ */
@@ -122,9 +122,20 @@ function makeMarking(text, color, size) {
   return new THREE.Mesh(geo, mat);
 }
 
+function emptyGroup(group) {
+  while (group.children.length) {
+    const c = group.children.pop();
+    c.traverse?.((o) => {
+      o.geometry?.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+    });
+  }
+}
+
 /* ------------------------------------------------------------------ */
 
-export default function Viewport({ model, selected, onSelect, view, showLabels, onApi }) {
+/** `hidden` holds the source lines of the holes, markings and contours to leave out. */
+export default function Viewport({ model, selected, hidden, onSelect, view, showLabels, onApi }) {
   const mountRef = useRef(null);
   const stateRef = useRef({});
   const onSelectRef = useRef(onSelect);
@@ -161,7 +172,8 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
     scene.add(fill);
 
     const root = new THREE.Group();
-    scene.add(root);
+    const steel = new THREE.Group();
+    scene.add(steel, root);
 
     const orbit = { theta: -0.72, phi: 1.18, radius: 3000, target: new THREE.Vector3() };
     const applyCamera = () => {
@@ -174,7 +186,7 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
       camera.lookAt(target);
     };
 
-    stateRef.current = { scene, camera, renderer, root, orbit, applyCamera, holeMeshes: [], mount };
+    stateRef.current = { scene, camera, renderer, root, steel, orbit, applyCamera, holeMeshes: [], mount };
 
     onApi?.({
       snapshot: () => {
@@ -230,7 +242,7 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
         -((e.clientY - r.top) / r.height) * 2 + 1
       );
       raycaster.setFromCamera(ndc, camera);
-      const hits = raycaster.intersectObjects(stateRef.current.holeMeshes, false);
+      const hits = raycaster.intersectObjects(stateRef.current.holeMeshes.filter((m) => m.visible), false);
       if (hits.length) onSelectRef.current(hits[0].object.userData.holeId);
     };
     renderer.domElement.addEventListener("click", click);
@@ -266,26 +278,19 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
     };
   }, []);
 
-  /* --- (re)build the part --- */
+  /* --- (re)build the steel; hiding a contour changes its shape --- */
+  const hiddenContours = (model?.contours || []).map((c) => c.line).filter((l) => hidden.has(l)).join();
   useEffect(() => {
     const s = stateRef.current;
-    if (!ready || !s.root || !model) return;
-    const { header, holes, contours } = model;
+    if (!ready || !s.steel || !model) return;
+    const { header, contours } = model;
     const { length: L } = header;
     const section = sectionOf(header);
     const cuts = headerCuts(header, section);
-    // extents of the section, which for a tee are not the header height and width
     const { sizeY: H, sizeZ: W } = section;
-    const plateFor = (face) => section.plates.find((p) => p.faces.includes(face));
+    const hiddenLines = new Set(hiddenContours.split(",").filter(Boolean).map(Number));
 
-    while (s.root.children.length) {
-      const c = s.root.children.pop();
-      c.traverse?.((o) => {
-        o.geometry?.dispose();
-        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
-      });
-    }
-    s.holeMeshes = [];
+    emptyGroup(s.steel);
 
     const steelMat = new THREE.MeshStandardMaterial({
       color: C.steel, metalness: 0.55, roughness: 0.45,
@@ -294,8 +299,8 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
     const edgeMat = new THREE.LineBasicMaterial({ color: 0x2c4f6e });
 
     const addSteel = (geo) => {
-      s.root.add(new THREE.Mesh(geo, steelMat));
-      s.root.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), edgeMat));
+      s.steel.add(new THREE.Mesh(geo, steelMat));
+      s.steel.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), edgeMat));
     };
 
     const addPlate = ({ axis, from, to }, outer, cutouts) => {
@@ -314,23 +319,41 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
       addSteel(sweptSection(section, cuts, L));
     } else {
       // contours describe the part face by face, so build it plate by plate
-      const outlineOf = (plate) =>
-        outerContour(contours, plate.faces)?.pts || plateOutline(plate, section, cuts);
-      section.plates.forEach((plate) => {
-        const ak = outerContour(contours, plate.faces);
-        const cutouts = contours
-          .filter((c) => (c.kind === "IK" ? plate.faces.includes(c.face) : c !== ak && c.face === ak?.face))
-          .map((c) => c.pts);
-        addPlate(plate, outlineOf(plate), cutouts);
+      const shown = (c) => !hiddenLines.has(c.line);
+      const built = platePlan(contours, section)
+        .filter(({ outer }) => !outer || shown(outer))
+        .map(({ plate, outer, cutouts }) => ({
+          plate, outline: outer?.pts || plateOutline(plate, section, cuts), cutouts,
+        }));
+      built.forEach(({ plate, outline, cutouts }) => {
+        addPlate(plate, outline, cutouts.filter(shown).map((c) => c.pts));
       });
       // lips have no face of their own; they follow the free edge of the flange
       section.lips.forEach((lip) => {
-        const edge = outlineOf(plateFor(lip.along)).filter((p) => Math.abs(p.y - W) < 1).map((p) => p.x);
+        const flange = built.find(({ plate }) => plate.faces.includes(lip.along));
+        const edge = (flange?.outline || []).filter((p) => Math.abs(p.y - W) < 1).map((p) => p.x);
         if (edge.length < 2) return;
         addPlate({ axis: "z", from: lip.from, to: lip.to },
           rect(Math.min(...edge), lip.y0, Math.max(...edge), lip.y1), []);
       });
     }
+
+    s.steel.position.set(-L / 2, -H / 2, 0);
+  }, [ready, model, hiddenContours]);
+
+  /* --- (re)build everything around the steel --- */
+  useEffect(() => {
+    const s = stateRef.current;
+    if (!ready || !s.root || !model) return;
+    const { header, holes } = model;
+    const { length: L } = header;
+    const section = sectionOf(header);
+    // extents of the section, which for a tee are not the header height and width
+    const { sizeY: H, sizeZ: W } = section;
+    const plateFor = (face) => section.plates.find((p) => p.faces.includes(face));
+
+    emptyGroup(s.root);
+    s.holeMeshes = [];
 
     /* --- holes --- */
     // every hole has its own material, so that one can be highlighted on its own
@@ -368,6 +391,7 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
       if (onWeb) mesh.position.set(hole.centerX, hole.centerY, mid - W / 2);
       else mesh.position.set(hole.centerX, mid, hole.centerY - W / 2);
       mesh.userData.holeId = hole.id;
+      mesh.userData.line = hole.line;
       mesh.renderOrder = 2;
       s.root.add(mesh);
       s.holeMeshes.push(mesh);
@@ -398,6 +422,7 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
         .add(f.ey.clone().multiplyScalar(Math.sin(a))).normalize();
       const up = new THREE.Vector3().crossVectors(f.n, right).normalize();
       const mesh = makeMarking(m.text, C.mark, m.size);
+      mesh.userData.line = m.line;
       mesh.matrixAutoUpdate = false;
       mesh.matrix.makeBasis(right, up, f.n).setPosition(f.at(m.x, m.y));
       mesh.renderOrder = 3;
@@ -454,6 +479,15 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
     s.orbit.radius = Math.max(L, H, W) * 1.5;
     s.applyCamera();
   }, [ready, model, showLabels]);
+
+  /* --- hidden holes and markings, applied again whenever the part is rebuilt --- */
+  useEffect(() => {
+    const s = stateRef.current;
+    if (!ready || !s.root) return;
+    s.root.children.forEach((o) => {
+      if (o.userData.line != null) o.visible = !hidden.has(o.userData.line);
+    });
+  }, [ready, model, showLabels, hidden]);
 
   /* --- preset views --- */
   useEffect(() => {

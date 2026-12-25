@@ -45,9 +45,12 @@ click a hole to select it. The buttons above the model look at it from the four 
 (`front left`, `front right`, `back left`, `back right`), from each side and from the
 top and bottom; left is the start of the part, x = 0.
 `notes` toggles the angle and dimension callouts. The sidebar lists the profile
-dimensions, the web and flange saw angles at each end, the `SI` markings and every
-hole. Clicking a hole in the list selects it in the model, and clicking a section
-heading folds that section away.
+dimensions, the web and flange saw angles at each end and everything else in the file,
+block by block. The eye beside an item or a section heading hides it in the model, and
+in the PNG export, or shows it again: holes, markings, inner contours (the cut-out is
+filled) and outer contours (the steel of that face goes). Sections marked "not drawn"
+are listed only. Clicking a hole in the list selects it in the model, and clicking a
+section heading folds that section away.
 
 **Source tab** — the raw file with line numbers and colour-coded block keywords.
 Every `BO` data line is clickable: clicking it selects that hole, and selecting a
@@ -72,7 +75,7 @@ mark (`B-2` before `B-10`). Its filter matches piece mark, profile and file name
 arrows while the list has focus. `Ctrl/Cmd+W` closes the current part and
 `Ctrl/Cmd+Shift+W` closes all of them.
 
-Each file keeps its own selected hole. The viewing direction, tab and `notes` toggle
+Each file keeps its own selected hole and hidden items. The viewing direction, tab and `notes` toggle
 are shared, so you can compare parts from the same angle; the zoom refits each part.
 
 A file without an `ST` block is listed as "Not a DSTV file" and only its source is
@@ -87,10 +90,10 @@ shown. `!` marks a file that opened with warnings.
 | `AK` | Outer contour | The sawn outline of each face — the preferred source of saw angles |
 | `IK` | Inner contour | Cut-outs, rendered as holes in the plate |
 | `SI` | Marking text | Text drawn flat on the outside of its face, listed in the sidebar |
-| `PU`, `KO`, `SC`, `TO`, `UE`, `KA` | Powder and punch marking, cut, tolerance, camber, bending | Explained in the Source tab, not drawn |
-| `PR`, `IN` | Custom profile section, order information | Explained in the Source tab, not drawn |
-| `E0`-`E9` | Extra plane, for geometry that lies on none of the faces | Explained in the Source tab, not drawn |
-| `B1`, `S1`, `A1`, `I1`, `P1`, `K1` | As `BO`, `SI`, `AK`, `IK`, `PU`, `KO`, but on extra plane 1 (0-9) | Explained in the Source tab, not drawn |
+| `PU`, `KO`, `SC`, `TO`, `UE`, `KA` | Powder and punch marking, cut, tolerance, camber, bending | Listed in the sidebar and explained in the Source tab, not drawn |
+| `PR`, `IN` | Custom profile section, order information | Listed in the sidebar and explained in the Source tab, not drawn |
+| `E0`-`E9` | Extra plane, for geometry that lies on none of the faces | Listed in the sidebar and explained in the Source tab, not drawn |
+| `B1`, `S1`, `A1`, `I1`, `P1`, `K1` | As `BO`, `SI`, `AK`, `IK`, `PU`, `KO`, but on extra plane 1 (0-9) | Listed in the sidebar and explained in the Source tab, not drawn |
 
 `PR`, `IN` and the numbered codes are only read as a block when they start in the first
 column, outside the fixed fields of the `ST` header, since `B1` can also be a piece mark.
@@ -198,6 +201,8 @@ src/
   App.jsx         shell: tabs, sidebar, native wiring
   FileList.jsx    the open files on the left
   PanelSection.jsx  a collapsible sidebar section
+  ItemList.jsx    the items in a sidebar section, with show/hide buttons
+  items.js        everything in the file, grouped for the sidebar - no React
   OpenMenu.jsx    dropdown with Open folder and the recent list
   files.js        the set of open files: reducer, sorting, filtering - no React
   Viewport.jsx    three.js scene, geometry build, picking
