@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useReducer, useRef, useCallback } from "react";
 import Viewport from "./Viewport.jsx";
 import SourceTab from "./SourceTab.jsx";
-import { parseDSTV, FACE_NAMES, PALETTE as C } from "./dstv.js";
+import FileList from "./FileList.jsx";
+import OpenMenu from "./OpenMenu.jsx";
+import { FACE_NAMES, PALETTE as C } from "./dstv.js";
 import { sawAngles } from "./section.js";
-import { SAMPLE } from "./sample.js";
+import { currentFile, filesReducer, initialFiles, parsePart, visibleFiles } from "./files.js";
 
 /** Present only when running inside the Electron shell. */
 const shell = typeof window !== "undefined" ? window.dstv : undefined;
@@ -23,54 +25,81 @@ function profileDims(h) {
   }
 }
 
+/** "a.nc1, b.nc1 and 3 more" */
+function nameList(names) {
+  const shown = names.slice(0, 3).join(", ");
+  return names.length > 3 ? `${shown} and ${names.length - 3} more` : shown;
+}
+
+function readBrowserFile(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve({ name: file.name, text: String(r.result) });
+    r.onerror = () => reject(r.error);
+    r.readAsText(file);
+  });
+}
+
 export default function App() {
-  const [raw, setRaw] = useState(SAMPLE);
-  const [filename, setFilename] = useState("sample-IPE300.nc1");
-  const [filepath, setFilepath] = useState(null);
+  const [state, dispatch] = useReducer(filesReducer, undefined, initialFiles);
   const [tab, setTab] = useState("model");
-  const [selected, setSelected] = useState(null);
   const [view, setView] = useState({ name: "iso", t: 0 });
   const [showLabels, setShowLabels] = useState(true);
   const [dragOver, setDragOver] = useState(false);
   const [toast, setToast] = useState(null);
   const apiRef = useRef(null);
   const fileRef = useRef(null);
+  const toastTimer = useRef(0);
 
-  const model = useMemo(() => parseDSTV(raw), [raw]);
+  const file = currentFile(state);
+  const { model, selected, isDstv, name: filename, path: filepath } = file;
+  const setSelected = useCallback((hole) => dispatch({ type: "select-hole", hole }), []);
 
   const flash = useCallback((msg) => {
     setToast(msg);
-    window.setTimeout(() => setToast(null), 3200);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), Math.max(3200, msg.length * 60));
   }, []);
 
-  const applyPart = useCallback((payload) => {
-    if (!payload) return;
-    setRaw(payload.text);
-    setFilename(payload.name);
-    setFilepath(payload.path || null);
-    setSelected(null);
-  }, []);
+  /** Every way of opening ends here; what went wrong is summed up in one message. */
+  const applyOpened = useCallback(({ parts, failed, messages }) => {
+    dispatch({ type: "add", parts: parts.map(parsePart) });
+    const lines = [...messages];
+    if (failed.length) lines.push(`Could not read ${nameList(failed)}.`);
+    if (lines.length) flash(lines.join(" "));
+  }, [flash]);
 
   /* --- opening files --- */
   const openFile = useCallback(async () => {
     if (isDesktop) {
       try {
-        applyPart(await shell.openDialog());
+        await shell.openDialog();
       } catch (err) {
-        flash(`Could not open the file: ${err.message}`);
+        flash(`Could not open the files: ${err.message}`);
       }
     } else {
       fileRef.current?.click();
     }
-  }, [applyPart, flash]);
+  }, [flash]);
 
-  const readBrowserFile = useCallback((file) => {
-    if (!file) return;
-    const r = new FileReader();
-    r.onload = () => applyPart({ text: String(r.result), name: file.name, path: file.path || null });
-    r.onerror = () => flash(`Could not read ${file.name}.`);
-    r.readAsText(file);
-  }, [applyPart, flash]);
+  const openBrowserFiles = useCallback(async (list) => {
+    const picked = [...list];
+    const reads = await Promise.allSettled(picked.map(readBrowserFile));
+    applyOpened({
+      parts: reads.filter((r) => r.status === "fulfilled").map((r) => r.value),
+      failed: picked.filter((_f, i) => reads[i].status === "rejected").map((f) => f.name),
+      messages: [],
+    });
+  }, [applyOpened]);
+
+  const onDrop = useCallback((e) => {
+    e.preventDefault();
+    setDragOver(false);
+    const dropped = [...e.dataTransfer.files];
+    if (!dropped.length) return;
+    if (isDesktop) shell.openDropped(dropped.map((f) => shell.pathForFile(f)));
+    else openBrowserFiles(dropped);
+  }, [openBrowserFiles]);
 
   /* --- exporting --- */
   const exportPng = useCallback(async () => {
@@ -79,6 +108,10 @@ export default function App() {
     if (tab !== "model") {
       setTab("model");
       flash("Switch to the Model tab finished - press export again.");
+      return;
+    }
+    if (!isDstv) {
+      flash("This is not a DSTV file, so there is no view to export.");
       return;
     }
     const dataUrl = api.snapshot();
@@ -92,23 +125,33 @@ export default function App() {
       a.download = suggested;
       a.click();
     }
-  }, [filename, tab, flash]);
+  }, [filename, isDstv, tab, flash]);
 
   /* --- native shell wiring --- */
   useEffect(() => {
     if (!isDesktop) return;
-    const offOpen = shell.onOpenFile(applyPart);
     const offMenu = shell.onMenuAction((action) => {
       if (action === "export-png") exportPng();
       else if (action === "tab-model") setTab("model");
       else if (action === "tab-source") setTab("source");
+      else if (action === "next-file") dispatch({ type: "step", by: 1, wrap: true });
+      else if (action === "previous-file") dispatch({ type: "step", by: -1, wrap: true });
+      else if (action === "close-file") dispatch({ type: "close" });
+      else if (action === "close-all") dispatch({ type: "close-all" });
       else if (action.startsWith("view-")) {
         setTab("model");
         setView({ name: action.slice(5), t: Date.now() });
       }
     });
-    return () => { offOpen?.(); offMenu?.(); };
-  }, [applyPart, exportPng]);
+    return offMenu;
+  }, [exportPng]);
+
+  useEffect(() => {
+    if (!isDesktop) return undefined;
+    const off = shell.onFilesOpened(applyOpened);
+    shell.ready();
+    return off;
+  }, [applyOpened]);
 
   /* --- derived summary --- */
   const roundCount = model.holes.filter((h) => !h.slotted).length;
@@ -123,7 +166,7 @@ export default function App() {
       className="app"
       onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
       onDragLeave={() => setDragOver(false)}
-      onDrop={(e) => { e.preventDefault(); setDragOver(false); readBrowserFile(e.dataTransfer.files[0]); }}
+      onDrop={onDrop}
     >
       <header className="top">
         <div className="brand">
@@ -135,7 +178,9 @@ export default function App() {
           <div className="brandtext">
             <h1>DSTV Part Viewer</h1>
             <p title={filepath || filename}>
-              {model.header.profile} · {model.header.grade} · piece {model.header.piece}
+              {isDstv
+                ? `${model.header.profile} · ${model.header.grade} · piece ${model.header.piece}`
+                : filename}
             </p>
           </div>
         </div>
@@ -146,122 +191,144 @@ export default function App() {
         </nav>
 
         <div className="actions">
-          <button className="ghost" onClick={() => { setRaw(SAMPLE); setFilename("sample-IPE300.nc1"); setFilepath(null); setSelected(null); }}>Sample</button>
+          <button className="ghost" onClick={() => dispatch({ type: "add-sample" })}>Sample</button>
           <button className="ghost" onClick={exportPng}>Export PNG</button>
-          <button className="primary" onClick={openFile}>Open part</button>
+          <div className="opengroup">
+            <button className="primary" onClick={openFile}>Open parts</button>
+            {isDesktop && <OpenMenu shell={shell} />}
+          </div>
           {!isDesktop && (
-            <input ref={fileRef} type="file" accept=".nc,.nc1,.dstv,.txt" hidden
-              onChange={(e) => readBrowserFile(e.target.files[0])} />
+            <input ref={fileRef} type="file" accept=".nc,.nc1,.dstv,.txt" multiple hidden
+              onChange={(e) => { openBrowserFiles(e.target.files); e.target.value = ""; }} />
           )}
         </div>
       </header>
 
-      {model.warnings.length > 0 && (
+      {isDstv && model.warnings.length > 0 && (
         <div className="warn">{model.warnings.map((w, i) => <span key={i}>{w}</span>)}</div>
       )}
 
-      <main className={tab === "model" ? "body split" : "body"}>
-        {tab === "model" ? (
-          <>
-            <aside className="panel">
-              <section>
-                <h2>Profile</h2>
-                <dl className="specs">
-                  <div><dt>Section</dt><dd>{model.header.profile}</dd></div>
-                  <div><dt>Length</dt><dd>{model.header.length.toFixed(1)} mm</dd></div>
-                  {profileDims(model.header).map(([label, value]) => (
-                    <div key={label}><dt>{label}</dt><dd>{value.toFixed(1)} mm</dd></div>
-                  ))}
-                </dl>
-              </section>
-
-              <section>
-                <h2>Saw angles</h2>
-                <div className="cutrow"><span>Web start</span><b>{fmtCut(webCuts.start)}</b></div>
-                <div className="cutrow"><span>Web end</span><b>{fmtCut(webCuts.end)}</b></div>
-                <div className="cutrow"><span>Flange start</span><b>{fmtCut(flangeCuts.start)}</b></div>
-                <div className="cutrow"><span>Flange end</span><b>{fmtCut(flangeCuts.end)}</b></div>
-                <p className="note">
-                  {cutsFromHeader
-                    ? "Taken from the ST header - the file has no outer contour (AK) for these faces."
-                    : "Measured off the outer contours (AK), not the ST header value."}
-                </p>
-              </section>
-
-              {model.markings.length > 0 && (
-                <section>
-                  <h2>Markings</h2>
-                  {model.markings.map((m) => (
-                    <div key={m.id} className="markrow" title={`line ${m.line + 1}`}>
-                      <span className="swatch" style={{ background: C.mark }} />
-                      <span className="hmain">{m.text}</span>
-                      <span className="hpos">
-                        {FACE_NAMES[m.face] || m.face} · x{m.x.toFixed(0)} y{m.y.toFixed(0)} · {m.size} mm
-                        {m.angle ? ` · ${m.angle}°` : ""}
-                      </span>
-                    </div>
-                  ))}
-                </section>
-              )}
-
-              <section className="grow">
-                <h2>
-                  Holes
-                  <span className="counts">
-                    <i style={{ background: C.punch }} />{roundCount}
-                    <i style={{ background: C.mill }} />{slotCount}
-                  </span>
-                </h2>
-                <div className="holelist">
-                  {model.holes.length === 0 && <p className="note">No BO block in this file.</p>}
-                  {model.holes.map((h) => (
-                    <button key={h.id}
-                      className={`holerow ${h.id === selected ? "on" : ""}`}
-                      onClick={() => setSelected(h.id === selected ? null : h.id)}>
-                      <span className="swatch" style={{ background: h.slotted ? C.mill : C.punch }} />
-                      <span className="hmain">
-                        {h.slotted
-                          ? `⌀${h.slotWidth} slot ${h.totalLength.toFixed(0)} @ ${h.slotAngle}°`
-                          : `⌀${h.diameter}`}
-                      </span>
-                      <span className="hpos">{FACE_NAMES[h.face] || h.face} · x{h.x.toFixed(0)} y{h.y.toFixed(0)}</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            </aside>
-
-            <div className="stage">
-              <Viewport model={model} selected={selected} onSelect={setSelected}
-                view={view} showLabels={showLabels}
-                onApi={(api) => { apiRef.current = api; }} />
-
-              <div className="overlay-tl">
-                {["iso", "front", "top", "end"].map((v) => (
-                  <button key={v} className={view.name === v ? "vbtn on" : "vbtn"}
-                    onClick={() => setView({ name: v, t: Date.now() })}>{v}</button>
-                ))}
-                <button className={showLabels ? "vbtn on" : "vbtn"} onClick={() => setShowLabels((s) => !s)}>notes</button>
-              </div>
-
-              {sel && (
-                <div className="overlay-br">
-                  <b style={{ color: sel.slotted ? C.mill : C.punch }}>{sel.slotted ? "Slotted hole" : "Round hole"}</b>
-                  <span>{FACE_NAMES[sel.face] || sel.face}</span>
-                  <span>x {sel.x.toFixed(1)} · y {sel.y.toFixed(1)}</span>
-                  <span>⌀ {sel.diameter.toFixed(1)}{sel.slotted ? ` · length ${sel.totalLength.toFixed(1)} · ${sel.slotAngle}°` : ""}</span>
-                  <span className="muted">line {sel.line + 1}</span>
-                </div>
-              )}
-
-              <div className="overlay-bl muted">Drag to orbit · shift-drag to pan · scroll to zoom · click a hole</div>
-            </div>
-          </>
-        ) : (
-          <SourceTab model={model} filename={filepath || filename}
-            selected={selected} onSelect={setSelected} />
+      <div className="work">
+        {state.files.length > 1 && (
+          <FileList files={visibleFiles(state)} total={state.files.length}
+            currentId={state.currentId} filter={state.filter}
+            onFilter={(text) => dispatch({ type: "filter", text })}
+            onShow={(id) => dispatch({ type: "show", id })}
+            onStep={(by) => dispatch({ type: "step", by })}
+            onClose={(id) => dispatch({ type: "close", id })}
+            onCloseAll={() => dispatch({ type: "close-all" })} />
         )}
-      </main>
+
+        <main className={tab === "model" ? "body split" : "body"}>
+          {tab === "model" ? (
+            <>
+              {isDstv && <aside className="panel">
+                <section>
+                  <h2>Profile</h2>
+                  <dl className="specs">
+                    <div><dt>Section</dt><dd>{model.header.profile}</dd></div>
+                    <div><dt>Length</dt><dd>{model.header.length.toFixed(1)} mm</dd></div>
+                    {profileDims(model.header).map(([label, value]) => (
+                      <div key={label}><dt>{label}</dt><dd>{value.toFixed(1)} mm</dd></div>
+                    ))}
+                  </dl>
+                </section>
+
+                <section>
+                  <h2>Saw angles</h2>
+                  <div className="cutrow"><span>Web start</span><b>{fmtCut(webCuts.start)}</b></div>
+                  <div className="cutrow"><span>Web end</span><b>{fmtCut(webCuts.end)}</b></div>
+                  <div className="cutrow"><span>Flange start</span><b>{fmtCut(flangeCuts.start)}</b></div>
+                  <div className="cutrow"><span>Flange end</span><b>{fmtCut(flangeCuts.end)}</b></div>
+                  <p className="note">
+                    {cutsFromHeader
+                      ? "Taken from the ST header - the file has no outer contour (AK) for these faces."
+                      : "Measured off the outer contours (AK), not the ST header value."}
+                  </p>
+                </section>
+
+                {model.markings.length > 0 && (
+                  <section>
+                    <h2>Markings</h2>
+                    {model.markings.map((m) => (
+                      <div key={m.id} className="markrow" title={`line ${m.line + 1}`}>
+                        <span className="swatch" style={{ background: C.mark }} />
+                        <span className="hmain">{m.text}</span>
+                        <span className="hpos">
+                          {FACE_NAMES[m.face] || m.face} · x{m.x.toFixed(0)} y{m.y.toFixed(0)} · {m.size} mm
+                          {m.angle ? ` · ${m.angle}°` : ""}
+                        </span>
+                      </div>
+                    ))}
+                  </section>
+                )}
+
+                <section className="grow">
+                  <h2>
+                    Holes
+                    <span className="counts">
+                      <i style={{ background: C.punch }} />{roundCount}
+                      <i style={{ background: C.mill }} />{slotCount}
+                    </span>
+                  </h2>
+                  <div className="holelist">
+                    {model.holes.length === 0 && <p className="note">No BO block in this file.</p>}
+                    {model.holes.map((h) => (
+                      <button key={h.id}
+                        className={`holerow ${h.id === selected ? "on" : ""}`}
+                        onClick={() => setSelected(h.id === selected ? null : h.id)}>
+                        <span className="swatch" style={{ background: h.slotted ? C.mill : C.punch }} />
+                        <span className="hmain">
+                          {h.slotted
+                            ? `⌀${h.slotWidth} slot ${h.totalLength.toFixed(0)} @ ${h.slotAngle}°`
+                            : `⌀${h.diameter}`}
+                        </span>
+                        <span className="hpos">{FACE_NAMES[h.face] || h.face} · x{h.x.toFixed(0)} y{h.y.toFixed(0)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              </aside>}
+
+              <div className="stage">
+                <Viewport model={isDstv ? model : null} selected={selected} onSelect={setSelected}
+                  view={view} showLabels={showLabels}
+                  onApi={(api) => { apiRef.current = api; }} />
+
+                <div className="overlay-tl">
+                  {["iso", "front", "top", "end"].map((v) => (
+                    <button key={v} className={view.name === v ? "vbtn on" : "vbtn"}
+                      onClick={() => setView({ name: v, t: Date.now() })}>{v}</button>
+                  ))}
+                  <button className={showLabels ? "vbtn on" : "vbtn"} onClick={() => setShowLabels((s) => !s)}>notes</button>
+                </div>
+
+                {!isDstv && (
+                  <div className="notdstv" role="alert">
+                    <b>Not a DSTV file</b>
+                    <span>{filename} has no ST header block. The Source tab shows its content.</span>
+                  </div>
+                )}
+
+                {isDstv && sel && (
+                  <div className="overlay-br">
+                    <b style={{ color: sel.slotted ? C.mill : C.punch }}>{sel.slotted ? "Slotted hole" : "Round hole"}</b>
+                    <span>{FACE_NAMES[sel.face] || sel.face}</span>
+                    <span>x {sel.x.toFixed(1)} · y {sel.y.toFixed(1)}</span>
+                    <span>⌀ {sel.diameter.toFixed(1)}{sel.slotted ? ` · length ${sel.totalLength.toFixed(1)} · ${sel.slotAngle}°` : ""}</span>
+                    <span className="muted">line {sel.line + 1}</span>
+                  </div>
+                )}
+
+                <div className="overlay-bl muted">Drag to orbit · shift-drag to pan · scroll to zoom · click a hole</div>
+              </div>
+            </>
+          ) : (
+            <SourceTab key={file.id} model={model} filename={filepath || filename}
+              selected={selected} onSelect={setSelected} />
+          )}
+        </main>
+      </div>
 
       <footer className="status">
         <span>{filepath || filename}</span>
@@ -270,7 +337,7 @@ export default function App() {
         </span>
       </footer>
 
-      {dragOver && <div className="dropzone">Drop a .nc1 / .dstv file to load it</div>}
+      {dragOver && <div className="dropzone">{isDesktop ? "Drop DSTV files or a folder to open them" : "Drop DSTV files to open them"}</div>}
       {toast && <div className="toast">{toast}</div>}
     </div>
   );

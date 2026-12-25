@@ -3,6 +3,8 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
+const { collectParts, pathsFromArgv } = require("./parts.cjs");
+const { createRecent } = require("./recent.cjs");
 
 const isDev = process.argv.includes("--dev");
 const DEV_URL = "http://127.0.0.1:5173";
@@ -13,49 +15,103 @@ const FILTERS = [
 
 /** @type {BrowserWindow|null} */
 let win = null;
-/** Path handed to us before the window finished loading. */
-let pendingPath = null;
+/** True once the renderer is listening for files:opened. */
+let rendererReady = false;
+/** Paths from argv, file associations or a second launch, waiting to be opened. */
+let queued = [];
+let queueTimer = null;
+/** @type {ReturnType<typeof createRecent>} */
+let recent;
+
+/** Folders with more parts than this ask before opening. */
+const FOLDER_CONFIRM_ABOVE = 10;
+/** Explorer starts one process per selected file; wait this long to group them. */
+const QUEUE_DELAY_MS = 250;
 
 /* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
+/*  Opening parts                                                      */
 /* ------------------------------------------------------------------ */
 
-/** Pull a DSTV path out of a process argv array, if there is one. */
-function pathFromArgv(argv) {
-  const candidates = argv
-    .slice(isDev ? 2 : 1)
-    .filter((a) => !a.startsWith("-") && /\.(nc1?|dstv|txt)$/i.test(a));
-  return candidates[0] || null;
+async function confirmFolder(folder, count) {
+  if (count <= FOLDER_CONFIRM_ABOVE) return true;
+  const { response } = await dialog.showMessageBox(win, {
+    type: "question",
+    title: "Open folder",
+    message: `This folder has ${count} parts. Open them all?`,
+    detail: folder,
+    buttons: ["Open all", "Cancel"],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  return response === 0;
 }
 
-async function readPart(filePath) {
-  const text = await fs.readFile(filePath, "utf8");
-  return { path: filePath, name: path.basename(filePath), text };
-}
+/** Read files and folders and push them into the renderer in one go. */
+async function openPaths(paths) {
+  if (!paths.length) return;
+  const { parts, failed, emptyFolders, opened } = await collectParts(paths, confirmFolder);
 
-/** Read a file and push it into the renderer. Reports its own errors. */
-async function openPart(filePath) {
-  if (!filePath) return;
-  try {
-    const payload = await readPart(filePath);
-    app.addRecentDocument(filePath);
-    if (win && !win.webContents.isLoading()) {
-      win.webContents.send("file:opened", payload);
+  const messages = emptyFolders.map((f) => `No .nc1, .nc or .dstv files in ${path.basename(f) || f}.`);
+  const unreadable = [];
+  for (const f of failed) {
+    if (f.missing && recent.has(f.path)) {
+      recent.remove(f.path);
+      messages.push(`${f.name} no longer exists and was removed from the recent list.`);
     } else {
-      pendingPath = filePath;
+      unreadable.push(f.name);
     }
-  } catch (err) {
-    dialog.showErrorBox("Could not open file", `${filePath}\n\n${err.message}`);
   }
+
+  recent.add(opened);
+  // the operating system's own list (jump list, dock) only takes files
+  opened.filter((e) => e.kind === "file").forEach((e) => app.addRecentDocument(e.path));
+
+  if (parts.length || unreadable.length || messages.length) {
+    win?.webContents.send("files:opened", { parts, failed: unreadable, messages });
+  }
+}
+
+/** Open paths that arrive from outside the window, once it can show them. */
+function queuePaths(paths) {
+  if (!paths.length) return;
+  queued.push(...paths);
+  if (!win && app.isReady()) createWindow();
+  clearTimeout(queueTimer);
+  queueTimer = setTimeout(flushQueue, QUEUE_DELAY_MS);
+}
+
+function flushQueue() {
+  if (!rendererReady) return;
+  const paths = queued;
+  queued = [];
+  openPaths(paths);
 }
 
 async function openViaDialog() {
   const res = await dialog.showOpenDialog(win, {
-    title: "Open DSTV part",
-    properties: ["openFile"],
+    title: "Open DSTV parts",
+    properties: ["openFile", "multiSelections"],
     filters: FILTERS,
   });
-  if (!res.canceled && res.filePaths[0]) await openPart(res.filePaths[0]);
+  if (!res.canceled) await openPaths(res.filePaths);
+}
+
+async function openFolderViaDialog() {
+  const res = await dialog.showOpenDialog(win, {
+    title: "Open folder of DSTV parts",
+    properties: ["openDirectory"],
+  });
+  if (!res.canceled) await openPaths(res.filePaths);
+}
+
+function clearRecent() {
+  recent.clear();
+  app.clearRecentDocuments();
+}
+
+function recentChanged() {
+  buildMenu();
+  win?.webContents.send("recent:changed", recent.list());
 }
 
 /* ------------------------------------------------------------------ */
@@ -64,41 +120,62 @@ async function openViaDialog() {
 
 function buildMenu() {
   const isMac = process.platform === "darwin";
+  const send = (action) => () => win?.webContents.send("menu:action", action);
+  const recentItems = recent.list().map((e) => ({
+    // a single & would be read as a keyboard mnemonic
+    label: (e.kind === "folder" ? `${e.path}${path.sep}` : e.path).replace(/&/g, "&&"),
+    click: () => openPaths([e.path]),
+  }));
 
   const template = [
     ...(isMac ? [{ role: "appMenu" }] : []),
     {
       label: "File",
       submenu: [
-        { label: "Open part…", accelerator: "CmdOrCtrl+O", click: openViaDialog },
-        { role: "recentDocuments", submenu: [{ role: "clearRecentDocuments" }] },
+        { label: "Open parts…", accelerator: "CmdOrCtrl+O", click: openViaDialog },
+        { label: "Open folder…", accelerator: "CmdOrCtrl+Shift+O", click: openFolderViaDialog },
+        {
+          label: "Open Recent",
+          submenu: [
+            ...(recentItems.length ? recentItems : [{ label: "No recent parts", enabled: false }]),
+            { type: "separator" },
+            { label: "Clear recent", enabled: recentItems.length > 0, click: clearRecent },
+          ],
+        },
+        { type: "separator" },
+        { label: "Close part", accelerator: "CmdOrCtrl+W", click: send("close-file") },
+        { label: "Close all parts", accelerator: "CmdOrCtrl+Shift+W", click: send("close-all") },
         { type: "separator" },
         {
           label: "Export view as PNG…",
           accelerator: "CmdOrCtrl+E",
-          click: () => win?.webContents.send("menu:action", "export-png"),
+          click: send("export-png"),
         },
         { type: "separator" },
-        isMac ? { role: "close" } : { role: "quit" },
+        isMac ? { role: "close", accelerator: "Cmd+Alt+W" } : { role: "quit" },
       ],
     },
     {
       label: "View",
       submenu: [
-        { label: "Model tab", accelerator: "CmdOrCtrl+1", click: () => win?.webContents.send("menu:action", "tab-model") },
-        { label: "Source tab", accelerator: "CmdOrCtrl+2", click: () => win?.webContents.send("menu:action", "tab-source") },
+        { label: "Model tab", accelerator: "CmdOrCtrl+1", click: send("tab-model") },
+        { label: "Source tab", accelerator: "CmdOrCtrl+2", click: send("tab-source") },
         { type: "separator" },
-        { label: "Isometric", accelerator: "CmdOrCtrl+I", click: () => win?.webContents.send("menu:action", "view-iso") },
-        { label: "Front", accelerator: "CmdOrCtrl+F", click: () => win?.webContents.send("menu:action", "view-front") },
-        { label: "Top", accelerator: "CmdOrCtrl+T", click: () => win?.webContents.send("menu:action", "view-top") },
-        { label: "End", accelerator: "CmdOrCtrl+R", click: () => win?.webContents.send("menu:action", "view-end") },
+        { label: "Next part", accelerator: "Ctrl+Tab", click: send("next-file") },
+        { label: "Previous part", accelerator: "Ctrl+Shift+Tab", click: send("previous-file") },
+        { type: "separator" },
+        { label: "Isometric", accelerator: "CmdOrCtrl+I", click: send("view-iso") },
+        { label: "Front", accelerator: "CmdOrCtrl+F", click: send("view-front") },
+        { label: "Top", accelerator: "CmdOrCtrl+T", click: send("view-top") },
+        { label: "End", accelerator: "CmdOrCtrl+R", click: send("view-end") },
         { type: "separator" },
         { role: "togglefullscreen" },
         { role: "toggleDevTools" },
         { role: "reload" },
       ],
     },
-    { role: "windowMenu" },
+    // the stock window menu would claim Ctrl+W for closing the window
+    isMac ? { role: "windowMenu" } : { label: "Window", submenu: [{ role: "minimize" }] },
     {
       role: "help",
       submenu: [
@@ -149,13 +226,8 @@ function createWindow() {
 
   win.once("ready-to-show", () => win.show());
 
-  win.webContents.on("did-finish-load", () => {
-    if (pendingPath) {
-      const p = pendingPath;
-      pendingPath = null;
-      openPart(p);
-    }
-  });
+  // a reload drops the subscriptions until the renderer reports in again
+  win.webContents.on("did-start-loading", () => { rendererReady = false; });
 
   // Keep navigation inside the app; send real links to the system browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -169,26 +241,25 @@ function createWindow() {
     win.loadFile(path.join(__dirname, "..", "dist", "index.html"));
   }
 
-  win.on("closed", () => { win = null; });
+  win.on("closed", () => { win = null; rendererReady = false; });
 }
 
 /* ------------------------------------------------------------------ */
 /*  IPC                                                                */
 /* ------------------------------------------------------------------ */
 
-ipcMain.handle("dialog:open", async () => {
-  const res = await dialog.showOpenDialog(win, {
-    title: "Open DSTV part",
-    properties: ["openFile"],
-    filters: FILTERS,
-  });
-  if (res.canceled || !res.filePaths[0]) return null;
-  const payload = await readPart(res.filePaths[0]);
-  app.addRecentDocument(res.filePaths[0]);
-  return payload;
+ipcMain.on("renderer:ready", () => {
+  rendererReady = true;
+  flushQueue();
 });
 
-ipcMain.handle("file:read", async (_e, filePath) => readPart(filePath));
+ipcMain.handle("dialog:open", openViaDialog);
+ipcMain.handle("dialog:open-folder", openFolderViaDialog);
+ipcMain.handle("paths:open", (_e, paths) => openPaths(paths.filter(Boolean)));
+
+ipcMain.handle("recent:get", () => recent.list());
+ipcMain.handle("recent:open", (_e, p) => { if (recent.has(p)) return openPaths([p]); });
+ipcMain.handle("recent:clear", clearRecent);
 
 ipcMain.handle("file:save-png", async (_e, { dataUrl, suggestedName }) => {
   const res = await dialog.showSaveDialog(win, {
@@ -215,26 +286,25 @@ ipcMain.handle("app:info", () => ({
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", (_e, argv) => {
-    const p = pathFromArgv(argv);
+  app.on("second-instance", (_e, argv, cwd) => {
     if (win) {
       if (win.isMinimized()) win.restore();
       win.focus();
     }
-    if (p) openPart(p);
+    queuePaths(pathsFromArgv(argv, cwd));
   });
 
   // macOS: double-click / "Open with" arrives here, possibly before ready.
   app.on("open-file", (event, filePath) => {
     event.preventDefault();
-    if (app.isReady() && win) openPart(filePath);
-    else pendingPath = filePath;
+    queuePaths([filePath]);
   });
 
   app.whenReady().then(() => {
-    pendingPath = pendingPath || pathFromArgv(process.argv);
+    recent = createRecent(path.join(app.getPath("userData"), "recent.json"), recentChanged);
     buildMenu();
     createWindow();
+    queuePaths(pathsFromArgv(process.argv, process.cwd()));
 
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

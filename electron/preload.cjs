@@ -1,17 +1,37 @@
 "use strict";
 
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
+
+const subscribe = (channel) => (cb) => {
+  const handler = (_e, payload) => cb(payload);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
+};
 
 /**
- * Deliberately narrow surface: the renderer can ask for a file and save a PNG,
- * and nothing else. No fs, no path, no ipcRenderer leak.
+ * Deliberately narrow surface: the renderer can ask for parts to be opened and
+ * save a PNG, and nothing else. No fs, no path, no ipcRenderer leak. Every way of
+ * opening parts answers through onFilesOpened.
  */
 contextBridge.exposeInMainWorld("dstv", {
-  /** Native open dialog. Resolves to {path,name,text} or null if cancelled. */
-  openDialog: () => ipcRenderer.invoke("dialog:open"),
+  /** Tell the main process the subscriptions below are in place. */
+  ready: () => ipcRenderer.send("renderer:ready"),
 
-  /** Read a specific path (used for drag-and-drop). */
-  readPath: (filePath) => ipcRenderer.invoke("file:read", filePath),
+  /** Native open dialogs. */
+  openDialog: () => ipcRenderer.invoke("dialog:open"),
+  openFolderDialog: () => ipcRenderer.invoke("dialog:open-folder"),
+
+  /** Path behind a dropped File object, for openDropped. */
+  pathForFile: (file) => webUtils.getPathForFile(file),
+
+  /** Open dropped files and folders. */
+  openDropped: (paths) => ipcRenderer.invoke("paths:open", paths),
+
+  /** The recent list, newest first: [{path, kind}]. */
+  getRecent: () => ipcRenderer.invoke("recent:get"),
+  openRecent: (path) => ipcRenderer.invoke("recent:open", path),
+  clearRecent: () => ipcRenderer.invoke("recent:clear"),
+  onRecentChanged: subscribe("recent:changed"),
 
   /** Native save dialog for a PNG data URL. Resolves to the written path or null. */
   savePng: (dataUrl, suggestedName) =>
@@ -19,17 +39,9 @@ contextBridge.exposeInMainWorld("dstv", {
 
   appInfo: () => ipcRenderer.invoke("app:info"),
 
-  /** Fired when the main process opens a part (menu, argv, file association). */
-  onOpenFile: (cb) => {
-    const handler = (_e, payload) => cb(payload);
-    ipcRenderer.on("file:opened", handler);
-    return () => ipcRenderer.removeListener("file:opened", handler);
-  },
+  /** Fired with {parts: [{key,path,name,text}], failed: [name], messages: [text]}. */
+  onFilesOpened: subscribe("files:opened"),
 
-  /** Fired for menu commands the renderer owns (tabs, views, export). */
-  onMenuAction: (cb) => {
-    const handler = (_e, action) => cb(action);
-    ipcRenderer.on("menu:action", handler);
-    return () => ipcRenderer.removeListener("menu:action", handler);
-  },
+  /** Fired for menu commands the renderer owns (tabs, views, files, export). */
+  onMenuAction: subscribe("menu:action"),
 });
