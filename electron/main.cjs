@@ -177,7 +177,8 @@ function buildMenu() {
         { type: "separator" },
         { role: "togglefullscreen" },
         { role: "toggleDevTools" },
-        { role: "reload" },
+        // reloading closes every part; its stock Ctrl+R would also hide the right view
+        ...(isDev ? [{ role: "reload", accelerator: "F5" }] : []),
       ],
     },
     // the stock window menu would claim Ctrl+W for closing the window
