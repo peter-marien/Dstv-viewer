@@ -1,7 +1,7 @@
-Drop application icons here before running `npm run dist`:
+Application icons, picked up by electron-builder from this folder:
 
-  icon.ico   Windows, 256x256 (multi-size ico preferred)
-  icon.icns  macOS
-  icon.png   Linux, 512x512
+  icon.ico   Windows, 16 to 256 pixels, drawn from icon.svg
+  icon.icns  macOS, not made yet
+  icon.png   Linux, 512x512, not made yet
 
-electron-builder picks them up automatically from this folder.
+Without its own icon a platform gets the default Electron one.
