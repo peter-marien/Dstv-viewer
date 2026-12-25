@@ -32,45 +32,14 @@ export const BLOCK_HELP = {
   IK: "Inner contour - cut-outs",
   SI: "Marking text",
   SC: "Cut",
-  PU: "Punch mark",
-  KO: "Contour marking",
+  PU: "Powder marking",
+  KO: "Punch marking",
+  KA: "Bending",
+  UE: "Camber",
+  TO: "Length tolerance",
+  VB: "Not part of the DSTV standard",
+  BR: "Not part of the DSTV standard",
   EN: "End of part",
-};
-
-/** Meaning of the ST lines, in file order. */
-const ST_HELP = [
-  "Order number",
-  "Drawing number",
-  "Phase number",
-  "Piece mark",
-  "Steel grade",
-  "Quantity of pieces",
-  "Profile name",
-  "Profile code - I, L, U, B (sheet), RU (round bar), RO (round tube), M (rectangular tube), C, T or SO (special)",
-  "Length in mm - a second value, if present, is the saw length",
-  "Profile height in mm",
-  "Flange width in mm",
-  "Flange thickness in mm",
-  "Web thickness in mm",
-  "Fillet radius in mm",
-  "Weight in kg per metre",
-  "Painting surface in m² per metre",
-  "Web cut angle at the start, in degrees (0 = square)",
-  "Web cut angle at the end, in degrees (0 = square)",
-  "Flange cut angle at the start, in degrees (0 = square)",
-  "Flange cut angle at the end, in degrees (0 = square)",
-  "Free text about the piece (1 of 4)",
-  "Free text about the piece (2 of 4)",
-  "Free text about the piece (3 of 4)",
-  "Free text about the piece (4 of 4)",
-];
-
-/** Dimension lines that mean something else for some profile codes. */
-const ST_HELP_BY_CODE = {
-  B: { 9: "Sheet width in mm", 10: "Flange width - not used for sheets", 12: "Sheet thickness in mm" },
-  RU: { 9: "Diameter in mm" },
-  RO: { 9: "Diameter in mm", 12: "Wall thickness in mm" },
-  M: { 10: "Profile width in mm", 12: "Wall thickness in mm" },
 };
 
 export function toNum(token) {
@@ -175,11 +144,8 @@ export function parseDSTV(text) {
     flangeEndCut: toNum(h[19]),
   };
 
-  // the Source tab explains each header line; an empty field has a meaning too
-  fields.forEach(({ idx }, i) => {
-    const help = ST_HELP_BY_CODE[header.profileCode]?.[i] || ST_HELP[i];
-    if (help) lineMeta[idx] = { kind: "data", code: "ST", help };
-  });
+  // which header field a line holds; an empty line can be a field too
+  fields.forEach(({ idx }, i) => { lineMeta[idx] = { kind: "data", code: "ST", field: i }; });
 
   if (!st) warnings.push("No ST header block found - using fallback dimensions.");
   if (!header.length) { header.length = 2000; warnings.push("Length missing in ST header; defaulted to 2000 mm."); }

@@ -214,7 +214,8 @@ body {
 .b-BO .src { color: var(--punch); }
 .b-AK .src, .b-IK .src { color: var(--mill); }
 .has-tip:hover { background: rgba(143,166,188,.08); }
-.tip { display: none; position: absolute; z-index: 5; margin: -3px 0 0 18px; padding: 2px 10px;
+.tip { display: none; position: absolute; z-index: 5; margin: -3px 18px 0 18px; padding: 2px 10px;
+  min-width: 180px; white-space: normal; font-weight: 400; letter-spacing: normal;
   background: var(--paper); border: 1px solid var(--graph); color: var(--chalk);
   box-shadow: 0 4px 14px rgba(0,0,0,.4); font-family: "Barlow", sans-serif; font-size: 12.5px;
   pointer-events: none; user-select: none; }

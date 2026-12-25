@@ -50,8 +50,9 @@ hole. Clicking a hole in the list selects it in the model.
 
 **Source tab** — the raw file with line numbers and colour-coded block keywords.
 Every `BO` data line is clickable: clicking it selects that hole, and selecting a
-hole anywhere in the app scrolls the source to its line. Hovering a line of the `ST`
-block shows what that line means.
+hole anywhere in the app scrolls the source to its line. Hovering a line
+explains it: the meaning of an `ST` field or block keyword, or a sentence describing the
+hole, contour point, marking, cut, bend, camber or tolerance on that line.
 
 ## Several files at once
 
@@ -188,6 +189,7 @@ src/
   Viewport.jsx    three.js scene, geometry build, picking
   SourceTab.jsx   raw file view
   dstv.js         parser and geometry helpers - no React, no three.js
+  lineHelp.js     explains each source line in words - no React
   section.js      cross-section per profile code, header saw cuts - no React, no three.js
   views.js        preset camera directions
   sample.js       built-in demo part

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { BLOCK_HELP, PALETTE as C } from "./dstv.js";
+import { lineHelp } from "./lineHelp.js";
 
 export default function SourceTab({ model, filename, selected, onSelect }) {
   const [query, setQuery] = useState("");
@@ -11,6 +12,8 @@ export default function SourceTab({ model, filename, selected, onSelect }) {
     return m;
   }, [model]);
 
+  const helpByLine = useMemo(() => lineHelp(model), [model]);
+
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return model.lines
@@ -19,10 +22,11 @@ export default function SourceTab({ model, filename, selected, onSelect }) {
         text,
         meta: model.lineMeta[i],
         hole: holeByLine.get(i) || null,
+        help: helpByLine.get(i),
         match: q ? text.toLowerCase().includes(q) : false,
       }))
       .filter((r) => (q ? r.match : true));
-  }, [model, query, holeByLine]);
+  }, [model, query, holeByLine, helpByLine]);
 
   // Selecting a hole anywhere in the app scrolls its source line into view.
   useEffect(() => {
@@ -76,7 +80,7 @@ export default function SourceTab({ model, filename, selected, onSelect }) {
             r.hole ? "is-hole" : "",
             r.hole && r.hole.id === selected ? "is-selected" : "",
             r.match ? "is-match" : "",
-            r.meta?.help ? "has-tip" : "",
+            r.help ? "has-tip" : "",
           ].filter(Boolean).join(" ");
           return (
             <div key={r.n} className={cls}
@@ -90,7 +94,7 @@ export default function SourceTab({ model, filename, selected, onSelect }) {
               <span className="ln">{r.n}</span>
               <span className="src">
                 {r.text || " "}
-                {r.meta?.help && <span className="tip" role="tooltip">{r.meta.help}</span>}
+                {r.help && <span className="tip" role="tooltip">{r.help}</span>}
               </span>
               {r.hole && (
                 <span className="tag" style={{ color: r.hole.slotted ? C.mill : C.punch }}>
