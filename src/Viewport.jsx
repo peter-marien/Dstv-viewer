@@ -166,8 +166,11 @@ function emptyGroup(group) {
 
 /* ------------------------------------------------------------------ */
 
-/** `hidden` holds the source lines of the holes, markings, marks and contours to leave out. */
-export default function Viewport({ model, selected, hidden, onSelect, view, showLabels, theme, onApi }) {
+/**
+ * `hidden` holds the source lines of the holes, markings, marks and contours to leave out.
+ * `orbitRef` keeps the camera position while this component is not on screen.
+ */
+export default function Viewport({ model, selected, hidden, onSelect, view, showLabels, theme, orbitRef, onApi }) {
   const C = PALETTES[theme];
   const mountRef = useRef(null);
   const stateRef = useRef({});
@@ -214,7 +217,10 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
     const steel = new THREE.Group();
     scene.add(steel, root);
 
-    const orbit = { theta: -0.72, phi: 1.18, radius: 3000, target: new THREE.Vector3() };
+    // fittedTo and shownView: the model and the preset view the camera was last set for
+    const orbit = orbitRef.current ??= {
+      theta: -0.72, phi: 1.18, radius: 3000, target: new THREE.Vector3(), fittedTo: null, shownView: null,
+    };
     const applyCamera = () => {
       const { theta, phi, radius, target } = orbit;
       camera.position.set(
@@ -532,8 +538,12 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
     s.root.add(grid);
 
     s.root.position.set(-L / 2, -H / 2, 0);
-    s.orbit.target.set(0, 0, 0);
-    s.orbit.radius = Math.max(L, H, W) * 1.5;
+    // only another part moves the camera, not another theme or the notes
+    if (s.orbit.fittedTo !== model) {
+      s.orbit.fittedTo = model;
+      s.orbit.target.set(0, 0, 0);
+      s.orbit.radius = Math.max(L, H, W) * 1.5;
+    }
     s.applyCamera();
   }, [ready, model, showLabels, C]);
 
@@ -549,7 +559,8 @@ export default function Viewport({ model, selected, hidden, onSelect, view, show
   /* --- preset views --- */
   useEffect(() => {
     const s = stateRef.current;
-    if (!ready || !s.orbit || !view) return;
+    if (!ready || !s.orbit || !view || s.orbit.shownView === view) return;
+    s.orbit.shownView = view;
     const p = VIEWS.find((v) => v.name === view.name);
     if (p) { s.orbit.theta = p.theta; s.orbit.phi = p.phi; s.applyCamera(); }
   }, [ready, view]);

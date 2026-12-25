@@ -62,6 +62,8 @@ export default function App() {
   const [dragOver, setDragOver] = useState(false);
   const [toast, setToast] = useState(null);
   const apiRef = useRef(null);
+  /* kept here so the model looks the same after the Source tab or the settings */
+  const orbitRef = useRef(null);
   const fileRef = useRef(null);
   const toastTimer = useRef(0);
 
@@ -318,7 +320,7 @@ export default function App() {
 
               <div className="stage">
                 <Viewport model={isDstv ? model : null} selected={selected} hidden={hidden} onSelect={setSelected}
-                  view={view} showLabels={showLabels} theme={appearance.theme}
+                  view={view} showLabels={showLabels} theme={appearance.theme} orbitRef={orbitRef}
                   onApi={(api) => { apiRef.current = api; }} />
 
                 <div className="overlay-tl">
