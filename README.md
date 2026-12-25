@@ -51,6 +51,7 @@ in the PNG export, or shows it again: holes, markings, powder and punch marks, i
 contours (the cut-out is filled) and outer contours (the steel of that face goes).
 Sections marked "not drawn" are listed only. Clicking a hole in the list selects it in
 the model, and clicking a section heading folds that section away.
+Hovering a heading shows which blocks of the file it comes from, with their line numbers.
 
 **Source tab** — the raw file with line numbers and colour-coded block keywords.
 Every `BO` data line is clickable: clicking it selects that hole, and selecting a

@@ -6,7 +6,7 @@ import OpenMenu from "./OpenMenu.jsx";
 import PanelSection from "./PanelSection.jsx";
 import ItemList, { EyeButton } from "./ItemList.jsx";
 import { FACE_NAMES, PALETTE as C } from "./dstv.js";
-import { headerItems, sourceGroups } from "./items.js";
+import { blockSource, headerItems, sourceGroups } from "./items.js";
 import { sawAngles } from "./section.js";
 import { DEFAULT_VIEW, VIEWS } from "./views.js";
 import { currentFile, filesReducer, initialFiles, parsePart, visibleFiles } from "./files.js";
@@ -175,6 +175,11 @@ export default function App() {
     return { collapsed, onToggle: () => setFolded((f) => ({ ...f, [id]: !collapsed })) };
   };
   const header = useMemo(() => headerItems(model), [model]);
+  const headerSource = useMemo(() => blockSource(model, ["ST"]), [model]);
+  const sawSource = useMemo(() => blockSource(model, [
+    ...(webCuts.fromHeader && flangeCuts.fromHeader ? [] : ["AK"]),
+    ...(cutsFromHeader ? ["ST"] : []),
+  ]), [model, webCuts, flangeCuts, cutsFromHeader]);
   const groups = useMemo(() => sourceGroups(model), [model]);
   /* hides the whole group, or shows it again once nothing of it is visible */
   const hideAll = (g) => {
@@ -247,7 +252,7 @@ export default function App() {
           {tab === "model" ? (
             <>
               {isDstv && <aside className="panel">
-                <PanelSection title="Profile" {...fold("profile")}>
+                <PanelSection title="Profile" source={headerSource} {...fold("profile")}>
                   <dl className="specs">
                     <div><dt>Section</dt><dd>{model.header.profile}</dd></div>
                     <div><dt>Length</dt><dd>{model.header.length.toFixed(1)} mm</dd></div>
@@ -257,7 +262,7 @@ export default function App() {
                   </dl>
                 </PanelSection>
 
-                <PanelSection title="Header" {...fold("header")}
+                <PanelSection title="Header" source={headerSource} {...fold("header")}
                   extra={<span className="counts">{header.length}</span>}>
                   <dl className="specs">
                     {header.map(({ line, label, value }) => (
@@ -266,7 +271,7 @@ export default function App() {
                   </dl>
                 </PanelSection>
 
-                <PanelSection title="Saw angles" {...fold("saw-angles")}>
+                <PanelSection title="Saw angles" source={sawSource} {...fold("saw-angles")}>
                   <div className="cutrow"><span>Web start</span><b>{fmtCut(webCuts.start)}</b></div>
                   <div className="cutrow"><span>Web end</span><b>{fmtCut(webCuts.end)}</b></div>
                   <div className="cutrow"><span>Flange start</span><b>{fmtCut(flangeCuts.start)}</b></div>
@@ -279,7 +284,7 @@ export default function App() {
                 </PanelSection>
 
                 {groups.map((g) => (
-                  <PanelSection key={g.id} title={g.title} grow={g.id === "BO"} {...fold(g.id)}
+                  <PanelSection key={g.id} title={g.title} source={g.source} grow={g.id === "BO"} {...fold(g.id)}
                     extra={g.id === "BO" ? (
                       <span className="counts">
                         <i style={{ background: C.punch }} />{roundCount}

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parseDSTV } from "../src/dstv.js";
 import { currentFile, filesReducer, initialFiles } from "../src/files.js";
-import { headerItems, sourceGroups } from "../src/items.js";
+import { blockSource, headerItems, sourceGroups } from "../src/items.js";
 import { SAMPLE } from "../src/sample.js";
 
 const group = (model, id) => sourceGroups(model).find((g) => g.id === id);
@@ -17,6 +17,14 @@ test("every block of the sample is in the sidebar", () => {
   assert.equal(group(m, "plane-1").items.length, 3 + 2 + 1 + 4);
   const lines = sourceGroups(m).flatMap((g) => g.items.map((i) => i.line));
   assert.equal(new Set(lines).size, lines.length);
+});
+
+test("each section names the blocks it comes from", () => {
+  const m = parseDSTV("ST\nBO\n  v 1.00 2.00 3.00\nBO\n  o 1.00 2.00 3.00\nE1\n  0.00 0.00 9.00\nB1\n  1.00 2.00 3.00\nEN");
+  assert.equal(group(m, "BO").source, "BO: Holes - round and slotted (lines 2, 4)");
+  assert.equal(group(m, "plane-1").source,
+    "E1: Extra plane 1 - its origin and axes (line 6)\nB1: Holes - round and slotted, on extra plane 1 (line 8)");
+  assert.equal(blockSource(m, ["AK"]), "AK: not in this file");
 });
 
 test("only what the model shows can be hidden", () => {

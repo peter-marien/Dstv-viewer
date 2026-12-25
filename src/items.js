@@ -5,7 +5,7 @@
  * its block code. `drawn` tells whether the model shows it, so whether it can be
  * hidden there.
  */
-import { FACE_NAMES, readHole, readMarking, readRow, splitCode } from "./dstv.js";
+import { FACE_NAMES, blockHelp, readHole, readMarking, readRow, splitCode } from "./dstv.js";
 import { platePlan, sectionOf } from "./section.js";
 
 /** ST fields the Profile section does not show already, by position. */
@@ -166,7 +166,18 @@ function drawnLines(model) {
   return lines;
 }
 
-/** `[{ id, title, items: [{ line, label, detail, drawn, hole? }] }]`, without empty groups. */
+/** Which blocks of the file a section comes from, one line of text per block code. */
+export function blockSource(model, codes) {
+  return codes.map((code) => {
+    const lines = model.blocks.filter((b) => b.code === code).map((b) => b.headerLine + 1);
+    if (!lines.length) return `${code}: not in this file`;
+    const shown = lines.slice(0, 6).join(", ");
+    const more = lines.length > 6 ? ` and ${lines.length - 6} more` : "";
+    return `${code}: ${blockHelp(code)} (${lines.length > 1 ? "lines" : "line"} ${shown}${more})`;
+  }).join("\n");
+}
+
+/** `[{ id, title, source, items: [{ line, label, detail, drawn, hole? }] }]`, without empty groups. */
 export function sourceGroups(model) {
   const drawn = drawnLines(model);
   const holes = new Map(model.holes.map((h) => [h.line, h]));
@@ -185,5 +196,8 @@ export function sourceGroups(model) {
     });
   });
   const extra = [...planes.keys()].sort().map((p) => planes.get(p));
-  return [...groups.values(), ...extra].filter((g) => g.items.length);
+  const codesOf = (id) => [...new Set(model.blocks.map((b) => b.code))]
+    .filter((code) => code === id || id === `plane-${splitCode(code).plane}`);
+  return [...groups.values(), ...extra].filter((g) => g.items.length)
+    .map((g) => ({ ...g, source: blockSource(model, codesOf(g.id)) }));
 }
