@@ -332,13 +332,10 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
     }
 
     /* --- holes --- */
-    const holeMat = new THREE.MeshStandardMaterial({
-      color: C.punch, metalness: 0.2, roughness: 0.35,
-      emissive: new THREE.Color(C.punch).multiplyScalar(0.28),
-    });
-    const slotMat = new THREE.MeshStandardMaterial({
-      color: C.mill, metalness: 0.2, roughness: 0.35,
-      emissive: new THREE.Color(C.mill).multiplyScalar(0.28),
+    // every hole has its own material, so that one can be highlighted on its own
+    const holeMaterial = (color) => new THREE.MeshStandardMaterial({
+      color, metalness: 0.2, roughness: 0.35,
+      emissive: new THREE.Color(color).multiplyScalar(0.28),
     });
 
     holes.forEach((hole) => {
@@ -362,14 +359,13 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
         geo.rotateX(Math.PI / 2);
       }
 
-      if (onWeb) {
-        geo.translate(hole.x, hole.y, mid - W / 2);
-      } else {
-        geo.rotateX(-Math.PI / 2);
-        geo.translate(hole.x, mid, hole.y - W / 2);
-      }
+      if (!onWeb) geo.rotateX(-Math.PI / 2);
 
-      const mesh = new THREE.Mesh(geo, hole.slotted ? slotMat : holeMat);
+      // the geometry stays centred on the origin and the mesh carries the position,
+      // so that the selection highlight scales the hole around its own centre
+      const mesh = new THREE.Mesh(geo, holeMaterial(hole.slotted ? C.mill : C.punch));
+      if (onWeb) mesh.position.set(hole.x, hole.y, mid - W / 2);
+      else mesh.position.set(hole.x, mid, hole.y - W / 2);
       mesh.userData.holeId = hole.id;
       mesh.renderOrder = 2;
       s.root.add(mesh);
@@ -466,7 +462,7 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
     if (p) { s.orbit.theta = p.theta; s.orbit.phi = p.phi; s.applyCamera(); }
   }, [ready, view]);
 
-  /* --- selection highlight --- */
+  /* --- selection highlight, applied again whenever the part is rebuilt --- */
   useEffect(() => {
     const s = stateRef.current;
     if (!ready || !s.holeMeshes) return;
@@ -475,7 +471,7 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
       m.scale.setScalar(on ? 1.05 : 1);
       m.material.emissiveIntensity = on ? 2.4 : 1;
     });
-  }, [ready, selected]);
+  }, [ready, selected, model, showLabels]);
 
   return <div ref={mountRef} className="viewport" />;
 }
