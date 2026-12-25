@@ -37,6 +37,42 @@ export const BLOCK_HELP = {
   EN: "End of part",
 };
 
+/** Meaning of the ST lines, in file order. */
+const ST_HELP = [
+  "Order number",
+  "Drawing number",
+  "Phase number",
+  "Piece mark",
+  "Steel grade",
+  "Quantity of pieces",
+  "Profile name",
+  "Profile code - I, L, U, B (sheet), RU (round bar), RO (round tube), M (rectangular tube), C, T or SO (special)",
+  "Length in mm - a second value, if present, is the saw length",
+  "Profile height in mm",
+  "Flange width in mm",
+  "Flange thickness in mm",
+  "Web thickness in mm",
+  "Fillet radius in mm",
+  "Weight in kg per metre",
+  "Painting surface in m² per metre",
+  "Web cut angle at the start, in degrees (0 = square)",
+  "Web cut angle at the end, in degrees (0 = square)",
+  "Flange cut angle at the start, in degrees (0 = square)",
+  "Flange cut angle at the end, in degrees (0 = square)",
+  "Free text about the piece (1 of 4)",
+  "Free text about the piece (2 of 4)",
+  "Free text about the piece (3 of 4)",
+  "Free text about the piece (4 of 4)",
+];
+
+/** Dimension lines that mean something else for some profile codes. */
+const ST_HELP_BY_CODE = {
+  B: { 9: "Sheet width in mm", 10: "Flange width - not used for sheets", 12: "Sheet thickness in mm" },
+  RU: { 9: "Diameter in mm" },
+  RO: { 9: "Diameter in mm", 12: "Wall thickness in mm" },
+  M: { 10: "Profile width in mm", 12: "Wall thickness in mm" },
+};
+
 export function toNum(token) {
   if (token == null) return 0;
   const m = String(token).replace(",", ".").match(/-?\d+(?:\.\d+)?/);
@@ -54,16 +90,16 @@ function normalizeProfileCode(raw) {
 /**
  * ST fields are positional, so an empty field (no drawing number, say) has to
  * keep its place. Falls back to the non-empty lines for files with stray blank
- * lines in the header.
+ * lines in the header. Gives { idx, text } per field, idx being its line.
  */
 function headerFields(st, lines) {
-  const compact = st.rows.map((r) => r.text);
+  const compact = st.rows;
   if (!compact.length) return compact;
   const positional = lines
     .slice(st.headerLine + 1, st.rows[st.rows.length - 1].idx + 1)
-    .map((l) => l.trim())
-    .filter((l) => !l.startsWith("**"));
-  const known = (f) => PROFILE_CODES.includes((f[7] || "").toUpperCase());
+    .map((l, i) => ({ idx: st.headerLine + 1 + i, text: l.trim() }))
+    .filter((f) => !f.text.startsWith("**"));
+  const known = (f) => PROFILE_CODES.includes((f[7]?.text || "").toUpperCase());
   return known(positional) || !known(compact) ? positional : compact;
 }
 
@@ -99,7 +135,8 @@ export function parseDSTV(text) {
 
   /* --- ST: header --- */
   const st = blocks.find((b) => b.code === "ST");
-  const h = st ? headerFields(st, lines) : [];
+  const fields = st ? headerFields(st, lines) : [];
+  const h = fields.map((f) => f.text);
   const header = {
     order: h[0] || "-",
     drawing: h[1] || "-",
@@ -121,6 +158,12 @@ export function parseDSTV(text) {
     flangeStartCut: toNum(h[18]),
     flangeEndCut: toNum(h[19]),
   };
+
+  // the Source tab explains each header line; an empty field has a meaning too
+  fields.forEach(({ idx }, i) => {
+    const help = ST_HELP_BY_CODE[header.profileCode]?.[i] || ST_HELP[i];
+    if (help) lineMeta[idx] = { kind: "data", code: "ST", help };
+  });
 
   if (!st) warnings.push("No ST header block found - using fallback dimensions.");
   if (!header.length) { header.length = 2000; warnings.push("Length missing in ST header; defaulted to 2000 mm."); }

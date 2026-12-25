@@ -50,7 +50,8 @@ hole. Clicking a hole in the list selects it in the model.
 
 **Source tab** — the raw file with line numbers and colour-coded block keywords.
 Every `BO` data line is clickable: clicking it selects that hole, and selecting a
-hole anywhere in the app scrolls the source to its line.
+hole anywhere in the app scrolls the source to its line. Hovering a line of the `ST`
+block shows what that line means.
 
 ## Several files at once
 

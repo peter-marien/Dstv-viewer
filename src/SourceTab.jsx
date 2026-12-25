@@ -76,6 +76,7 @@ export default function SourceTab({ model, filename, selected, onSelect }) {
             r.hole ? "is-hole" : "",
             r.hole && r.hole.id === selected ? "is-selected" : "",
             r.match ? "is-match" : "",
+            r.meta?.help ? "has-tip" : "",
           ].filter(Boolean).join(" ");
           return (
             <div key={r.n} className={cls}
@@ -87,7 +88,10 @@ export default function SourceTab({ model, filename, selected, onSelect }) {
                 if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(r.hole.id); }
               } : undefined}>
               <span className="ln">{r.n}</span>
-              <span className="src">{r.text || " "}</span>
+              <span className="src">
+                {r.text || " "}
+                {r.meta?.help && <span className="tip" role="tooltip">{r.meta.help}</span>}
+              </span>
               {r.hole && (
                 <span className="tag" style={{ color: r.hole.slotted ? C.mill : C.punch }}>
                   {r.hole.slotted ? "slot" : "hole"}

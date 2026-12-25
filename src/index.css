@@ -202,7 +202,7 @@ body {
 .chip-BO b { color: var(--punch); }
 .chip-AK b, .chip-IK b { color: var(--mill); }
 
-.code { flex: 1; overflow: auto; font-family: "IBM Plex Mono", monospace;
+.code { position: relative; flex: 1; overflow: auto; font-family: "IBM Plex Mono", monospace;
   font-size: 12.5px; line-height: 1.65; padding: 10px 0 24px; }
 .line { display: flex; align-items: baseline; gap: 14px; padding: 0 18px; white-space: pre; }
 .ln { width: 44px; flex: 0 0 44px; text-align: right; color: #3d5e7d;
@@ -213,6 +213,12 @@ body {
 .is-block .src { color: var(--chalk); font-weight: 600; letter-spacing: .1em; }
 .b-BO .src { color: var(--punch); }
 .b-AK .src, .b-IK .src { color: var(--mill); }
+.has-tip:hover { background: rgba(143,166,188,.08); }
+.tip { display: none; position: absolute; z-index: 5; margin: -3px 0 0 18px; padding: 2px 10px;
+  background: var(--paper); border: 1px solid var(--graph); color: var(--chalk);
+  box-shadow: 0 4px 14px rgba(0,0,0,.4); font-family: "Barlow", sans-serif; font-size: 12.5px;
+  pointer-events: none; user-select: none; }
+.has-tip:hover .tip { display: inline-block; }
 .is-hole { cursor: pointer; }
 .is-hole:hover { background: rgba(143,166,188,.08); }
 .is-selected { background: rgba(242,160,61,.16); box-shadow: inset 3px 0 0 var(--mill); }
