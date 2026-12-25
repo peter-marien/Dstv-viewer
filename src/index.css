@@ -70,9 +70,9 @@ body {
 .body.split { flex-direction: row; }
 
 .panel { width: 290px; flex: 0 0 290px; border-right: 1px solid var(--rule);
-  background: var(--paper); display: flex; flex-direction: column; overflow: hidden; }
+  background: var(--paper); display: flex; flex-direction: column; overflow-y: auto; }
 .panel section { padding: 14px 16px; border-bottom: 1px solid var(--rule); }
-.panel section.grow { flex: 1; min-height: 0; display: flex; flex-direction: column; border-bottom: 0; }
+.panel section.grow { flex: 1 0 220px; height: 220px; display: flex; flex-direction: column; border-bottom: 0; }
 .panel h2 { margin: 0 0 10px; font-family: "Barlow Condensed", sans-serif; font-size: 12px;
   font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--graph);
   display: flex; justify-content: space-between; align-items: center; }
