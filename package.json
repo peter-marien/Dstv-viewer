@@ -1,7 +1,7 @@
 {
   "name": "dstv-viewer",
   "productName": "DSTV Viewer",
-  "version": "1.0.0",
+  "version": "0.9.0",
   "description": "Standalone viewer for DSTV / NC1 steel fabrication files - holes, slotted holes and saw angles",
   "author": "Peter",
   "license": "MIT",
