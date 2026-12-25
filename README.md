@@ -234,7 +234,7 @@ CLI or test harness directly.
 the filesystem only through the `window.dstv` bridge in `preload.cjs` — open
 dialogs, open dropped paths, the recent list, the settings, save a PNG, app info, and event
 subscriptions for opened files, recent list changes and menu commands; there is no `fs` or `ipcRenderer` on `window`. A CSP in `index.html` restricts script
-sources to the bundle. External links open in the system browser rather than in an
+and font sources to the bundle, so the app loads nothing from the internet. External links open in the system browser rather than in an
 Electron window.
 
 ## Desktop integration

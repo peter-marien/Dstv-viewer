@@ -19,6 +19,9 @@
     "dist:linux": "vite build && electron-builder --linux"
   },
   "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.160.1"

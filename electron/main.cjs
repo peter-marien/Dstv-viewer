@@ -30,6 +30,8 @@ let settings;
 const FOLDER_CONFIRM_ABOVE = 10;
 /** Explorer starts one process per selected file; wait this long to group them. */
 const QUEUE_DELAY_MS = 250;
+/** How long after loading the window is shown when its first paint was not reported. */
+const SHOW_FALLBACK_MS = 500;
 
 /* ------------------------------------------------------------------ */
 /*  Opening parts                                                      */
@@ -255,7 +257,12 @@ function createWindow() {
     },
   });
 
-  win.once("ready-to-show", () => win.show());
+  // ready-to-show is the first paint, but it does not always come for a hidden window;
+  // without the fallback the app would then run without ever being seen
+  const created = win;
+  const show = () => { if (!created.isDestroyed() && !created.isVisible()) created.show(); };
+  created.once("ready-to-show", show);
+  created.webContents.once("did-finish-load", () => setTimeout(show, SHOW_FALLBACK_MS));
 
   // a reload drops the subscriptions until the renderer reports in again
   win.webContents.on("did-start-loading", () => { rendererReady = false; });
