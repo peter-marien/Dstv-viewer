@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useReducer, useRef, useCallback } 
 import Viewport from "./Viewport.jsx";
 import SourceTab from "./SourceTab.jsx";
 import FileList from "./FileList.jsx";
-import OpenMenu from "./OpenMenu.jsx";
+import IconBar from "./IconBar.jsx";
 import PanelSection from "./PanelSection.jsx";
 import ItemList, { EyeButton } from "./ItemList.jsx";
 import { FACE_NAMES, PALETTE as C } from "./dstv.js";
@@ -223,10 +223,6 @@ export default function App() {
         <div className="actions">
           <button className="ghost" onClick={() => dispatch({ type: "add-sample" })}>Sample</button>
           <button className="ghost" onClick={exportPng}>Export PNG</button>
-          <div className="opengroup">
-            <button className="primary" onClick={openFile}>Open parts</button>
-            {isDesktop && <OpenMenu shell={shell} />}
-          </div>
           {!isDesktop && (
             <input ref={fileRef} type="file" accept=".nc,.nc1,.dstv,.txt" multiple hidden
               onChange={(e) => { openBrowserFiles(e.target.files); e.target.value = ""; }} />
@@ -239,6 +235,8 @@ export default function App() {
       )}
 
       <div className="work">
+        <IconBar shell={shell} onOpen={openFile} />
+
         {state.files.length > 1 && (
           <FileList files={visibleFiles(state)} total={state.files.length}
             currentId={state.currentId} filter={state.filter}

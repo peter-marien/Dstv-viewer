@@ -177,7 +177,8 @@ function buildMenu() {
         { type: "separator" },
         { role: "togglefullscreen" },
         { role: "toggleDevTools" },
-        { role: "reload" },
+        // reloading closes every part; its stock Ctrl+R would also hide the right view
+        ...(isDev ? [{ role: "reload", accelerator: "F5" }] : []),
       ],
     },
     // the stock window menu would claim Ctrl+W for closing the window
@@ -221,7 +222,9 @@ function createWindow() {
     minHeight: 600,
     backgroundColor: "#0B1723",
     show: false,
-    autoHideMenuBar: process.platform !== "darwin",
+    // The app draws its own header; the system only adds the window buttons.
+    titleBarStyle: "hidden",
+    titleBarOverlay: { color: "#122333", symbolColor: "#DDE8F2", height: 36 },
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
