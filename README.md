@@ -11,6 +11,7 @@ npm install
 
 npm run dev     # Vite dev server + Electron with hot reload
 npm start       # production build, then run Electron against it
+npm test        # unit tests for the file set, folder reading and recent list
 npm run dist    # build installers into release/
 ```
 
@@ -18,8 +19,8 @@ npm run dist    # build installers into release/
 a Windows installer from Linux needs Wine; building on the target OS is simpler.
 
 `npx vite` on its own serves the renderer at http://127.0.0.1:5173 in any browser.
-Without the Electron shell, **Open part** uses the browser's file picker and the
-native menu and file associations are not available.
+Without the Electron shell, **Open parts** uses the browser's file picker, and the
+native menu, file associations, opening folders and the recent list are not available.
 
 ### If Electron fails to start
 
@@ -48,6 +49,29 @@ hole. Clicking a hole in the list selects it in the model.
 **Source tab** — the raw file with line numbers and colour-coded block keywords.
 Every `BO` data line is clickable: clicking it selects that hole, and selecting a
 hole anywhere in the app scrolls the source to its line.
+
+## Several files at once
+
+Open several files from the dialog, by dropping them on the window, from the command
+line or from the file manager. **Open folder** (the arrow beside **Open parts**, or
+`Ctrl/Cmd+Shift+O`), or dropping a folder, opens every `.nc1`, `.nc` and `.dstv` file
+directly in it; subfolders are not searched. A folder with more than 10 parts asks
+first.
+
+Opening always adds to the open files. Opening a file again reads it from disk again;
+files are not watched for changes. The set is not remembered after a restart.
+
+With more than one file open, a list appears on the left of both tabs, sorted by piece
+mark (`B-2` before `B-10`). Its filter matches piece mark, profile and file name.
+`Ctrl+Tab` and `Ctrl+Shift+Tab` step through the filtered parts, as do the up and down
+arrows while the list has focus. `Ctrl/Cmd+W` closes the current part and
+`Ctrl/Cmd+Shift+W` closes all of them.
+
+Each file keeps its own selected hole. The viewing direction, tab and `notes` toggle
+are shared, so you can compare parts from the same angle; the zoom refits each part.
+
+A file without an `ST` block is listed as "Not a DSTV file" and only its source is
+shown. `!` marks a file that opened with warnings.
 
 ## How the file is read
 
@@ -149,16 +173,22 @@ outside the part. Markings render mint.
 ```
 electron/
   main.cjs        main process: window, menu, dialogs, file associations, argv
-  preload.cjs     contextBridge - open dialog, read path, save PNG, event subscriptions
+  parts.cjs       paths and folders to part contents - no Electron
+  recent.cjs      the Open Recent list - no Electron
+  preload.cjs     contextBridge - open parts, recent list, save PNG, event subscriptions
 src/
   main.jsx        React entry
   App.jsx         shell: tabs, sidebar, native wiring
+  FileList.jsx    the open files on the left
+  OpenMenu.jsx    dropdown with Open folder and the recent list
+  files.js        the set of open files: reducer, sorting, filtering - no React
   Viewport.jsx    three.js scene, geometry build, picking
   SourceTab.jsx   raw file view
   dstv.js         parser and geometry helpers - no React, no three.js
   section.js      cross-section per profile code, header saw cuts - no React, no three.js
   sample.js       built-in demo part
   index.css       all styling
+test/             node --test suites
 ```
 
 `src/dstv.js` has no dependency on React or three.js, so it can be reused in a
@@ -168,8 +198,8 @@ CLI or test harness directly.
 
 `contextIsolation` on, `nodeIntegration` off, `sandbox` on. The renderer reaches
 the filesystem only through the `window.dstv` bridge in `preload.cjs` — open
-dialog, read a path, save a PNG, app info, and two event subscriptions for opened
-files and menu commands; there is no `fs` or `ipcRenderer` on `window`. A CSP in `index.html` restricts script
+dialogs, open dropped paths, the recent list, save a PNG, app info, and event
+subscriptions for opened files, recent list changes and menu commands; there is no `fs` or `ipcRenderer` on `window`. A CSP in `index.html` restricts script
 sources to the bundle. External links open in the system browser rather than in an
 Electron window.
 
@@ -177,9 +207,11 @@ Electron window.
 
 - `.nc1`, `.nc` and `.dstv` are registered as file associations by the installer,
   so double-clicking a part opens it.
-- A path passed on the command line opens on launch; a second launch hands the
-  file to the running instance instead of opening a second window.
-- Recent documents appear under File → Open Recent.
+- Paths passed on the command line open on launch; a second launch hands its
+  files to the running instance instead of opening a second window.
+- The last 10 files and folders appear under File → Open Recent and in the dropdown
+  beside **Open parts**. A folder is one entry. The list is kept in `recent.json` in
+  the app's user data folder; an entry that no longer exists is removed when clicked.
 - File → Export view as PNG (`Ctrl/Cmd+E`) writes the current 3D view.
 - `Ctrl/Cmd+1` / `2` switch tabs; `Ctrl/Cmd+I`, `F`, `T`, `R` snap to preset views.
 
