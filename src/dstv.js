@@ -8,6 +8,9 @@
  *   IK  inner contour - cut-outs
  *   SI  marking text
  *
+ * PR (profile section), IN (information) and the numbered blocks are recognised but
+ * not drawn: E1 defines an extra plane, B1 holds the holes on it, S1 its markings.
+ *
  * Face codes: v = web front, h = web back, o = top flange, u = bottom flange.
  * A face code appears on the first row of a block and is inherited by the rows
  * below it, which is what real post-processor output does.
@@ -17,6 +20,28 @@ export const BLOCK_CODES = [
   "ST", "BO", "AK", "IK", "SI", "SC", "PU", "KO",
   "KA", "UE", "VB", "BR", "TO", "EN",
 ];
+
+/** The block each letter stands for when a plane number follows it, as in "B1". */
+const PLANE_BLOCKS = { E: "E", B: "BO", S: "SI", A: "AK", I: "IK", P: "PU", K: "KO" };
+const ST_FIELDS = 20;
+
+/** Splits "B1" into { base: "BO", plane: 1 }; an ordinary code has plane null. */
+export function splitCode(code) {
+  const m = /^([EBSAIPK])(\d)$/.exec(code);
+  return m ? { base: PLANE_BLOCKS[m[1]], plane: Number(m[2]) } : { base: code, plane: null };
+}
+
+/**
+ * PR, IN and the numbered codes could just as well be a piece mark or a drawing
+ * number. So they only count in the first column, where the standard puts a code,
+ * and not among the fixed fields of the ST header.
+ */
+function opensBlock(raw, code, current, idx) {
+  if (BLOCK_CODES.includes(code)) return true;
+  if (code !== "PR" && code !== "IN" && splitCode(code).plane == null) return false;
+  if (/^\s/.test(raw)) return false;
+  return !(current?.code === "ST" && idx - current.headerLine <= ST_FIELDS);
+}
 
 export const FACE_NAMES = {
   v: "Web front",
@@ -39,8 +64,17 @@ export const BLOCK_HELP = {
   TO: "Length tolerance",
   VB: "Not part of the DSTV standard",
   BR: "Not part of the DSTV standard",
+  PR: "Custom profile section",
+  IN: "Information about the order",
   EN: "End of part",
 };
+
+/** Meaning of a block code, numbered ones included. */
+export function blockHelp(code) {
+  const { base, plane } = splitCode(code);
+  if (plane == null) return BLOCK_HELP[code] || "";
+  return base === "E" ? `Extra plane ${plane} - its origin and axes` : `${BLOCK_HELP[base]}, on extra plane ${plane}`;
+}
 
 export function toNum(token) {
   if (token == null) return 0;
@@ -62,6 +96,53 @@ export function readRow(text) {
     else if (nums.length) tags[nums.length - 1] ??= t.toLowerCase();
   });
   return { face, nums, tags };
+}
+
+/** The hole on a BO row, or null when the row has no diameter. */
+export function readHole({ nums }) {
+  const [x = 0, y = 0, diameter = 0, depth = 0, slotTravel = 0, slotWidth = 0, slotAngle = 0] = nums;
+  if (!diameter) return null;
+  const width = slotWidth > 0 ? slotWidth : diameter;
+  const slotted = slotTravel > 0;
+  return {
+    x, y, diameter, depth, slotTravel, slotWidth: width, slotAngle, slotted,
+    totalLength: slotted ? slotTravel + width : diameter,
+  };
+}
+
+/**
+ * Row layout: [face] x y [extra...] angle height text
+ * Post-processors differ in how many numeric fields sit between y and the
+ * text (4 or 5 in practice), so read the numbers up front and take angle and
+ * height from the end of that run. Coordinates may carry a reference suffix
+ * such as "737.88u", which also separates values: "v1150.00u210.00".
+ * Gives null for a row without a position or text.
+ */
+const NUM = /^-?\d+(?:[.,]\d+)?[a-z]?$/i;
+const spaced = (text) => text
+  .replace(/^([a-z])(?=-?\d)/i, "$1 ")
+  .replace(/^((?:[a-z]\s+)?-?\d+(?:[.,]\d+)?[a-z])(?=-?\d)/i, "$1 ")
+  // the height may run into the text through its r or z flag: "10rB-101"
+  .replace(/^((?:[a-z]\s+)?(?:-?\d+(?:[.,]\d+)?[a-z]?\s+){3}\d+(?:[.,]\d+)?[rz])(?=\S)/i, "$1 ");
+
+export function readMarking(row) {
+  const parts = spaced(row).split(/\s+/).filter(Boolean);
+  const face = /^[a-z]$/i.test(parts[0]) ? parts.shift().toLowerCase() : null;
+  let n = 0;
+  while (n < parts.length && NUM.test(parts[n])) n++;
+  // a purely numeric marking such as "101": the last number is the text
+  if (n === parts.length && n > 2) n--;
+  const nums = parts.slice(0, n).map(toNum);
+  const text = parts.slice(n).join(" ");
+  if (nums.length < 2 || !text) return null;
+  return {
+    face,
+    x: nums[0],
+    y: nums[1],
+    angle: nums.length >= 4 ? nums[nums.length - 2] : 0,
+    size: (nums.length >= 3 && nums[nums.length - 1] > 0) ? nums[nums.length - 1] : 10,
+    text,
+  };
 }
 
 const PROFILE_CODES = ["I", "L", "U", "B", "RU", "RO", "M", "C", "T", "SO"];
@@ -104,7 +185,7 @@ export function parseDSTV(text) {
       return;
     }
     const up = t.toUpperCase();
-    if (BLOCK_CODES.includes(up)) {
+    if (opensBlock(raw, up, current, idx)) {
       current = { code: up, headerLine: idx, rows: [] };
       blocks.push(current);
       lineMeta[idx] = { kind: "block", code: up };
@@ -180,25 +261,8 @@ export function parseDSTV(text) {
     b.rows.forEach((row) => {
       const r = readRow(row.text);
       if (r.face) face = r.face;
-      const [x = 0, y = 0, diameter = 0, depth = 0, slotTravel = 0, slotWidth = 0, slotAngle = 0] = r.nums;
-      if (!diameter) return;
-      const width = slotWidth > 0 ? slotWidth : diameter;
-      const slotted = slotTravel > 0;
-      holes.push({
-        id: holes.length,
-        face,
-        x,
-        y,
-        diameter,
-        depth,
-        slotTravel,
-        slotWidth: width,
-        slotAngle,
-        slotted,
-        totalLength: slotted ? slotTravel + width : diameter,
-        line: row.idx,
-        text: row.text,
-      });
+      const hole = readHole(r);
+      if (hole) holes.push({ id: holes.length, face, ...hole, line: row.idx, text: row.text });
     });
   });
 
@@ -227,42 +291,13 @@ export function parseDSTV(text) {
   });
 
   /* --- SI: markings --- */
-  // Row layout: [face] x y [extra...] angle height text
-  // Post-processors differ in how many numeric fields sit between y and the
-  // text (4 or 5 in practice), so read the numbers up front and take angle and
-  // height from the end of that run. Coordinates may carry a reference suffix
-  // such as "737.88u", which also separates values: "v1150.00u210.00".
   const markings = [];
-  const NUM = /^-?\d+(?:[.,]\d+)?[a-z]?$/i;
-  const spaced = (text) => text
-    .replace(/^([a-z])(?=-?\d)/i, "$1 ")
-    .replace(/^((?:[a-z]\s+)?-?\d+(?:[.,]\d+)?[a-z])(?=-?\d)/i, "$1 ")
-    // the height may run into the text through its r or z flag: "10rB-101"
-    .replace(/^((?:[a-z]\s+)?(?:-?\d+(?:[.,]\d+)?[a-z]?\s+){3}\d+(?:[.,]\d+)?[rz])(?=\S)/i, "$1 ");
   blocks.filter((b) => b.code === "SI").forEach((b) => {
     let face = "v";
     b.rows.forEach((row) => {
-      const parts = spaced(row.text).split(/\s+/).filter(Boolean);
-      let p = 0;
-      if (/^[a-z]$/i.test(parts[0])) { face = parts[0].toLowerCase(); p = 1; }
-      const rest = parts.slice(p);
-      let n = 0;
-      while (n < rest.length && NUM.test(rest[n])) n++;
-      // a purely numeric marking such as "101": the last number is the text
-      if (n === rest.length && n > 2) n--;
-      const nums = rest.slice(0, n).map(toNum);
-      const text = rest.slice(n).join(" ");
-      if (nums.length < 2 || !text) return;
-      markings.push({
-        id: markings.length,
-        face,
-        x: nums[0],
-        y: nums[1],
-        angle: nums.length >= 4 ? nums[nums.length - 2] : 0,
-        size: (nums.length >= 3 && nums[nums.length - 1] > 0) ? nums[nums.length - 1] : 10,
-        text,
-        line: row.idx,
-      });
+      face = readRow(row.text).face || face;
+      const marking = readMarking(row.text);
+      if (marking) markings.push({ id: markings.length, ...marking, face, line: row.idx });
     });
   });
 

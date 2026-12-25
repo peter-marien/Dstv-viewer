@@ -2,7 +2,7 @@
  * Explains the lines of a part file in plain words, for the Source tab.
  * Column layouts follow the DSTV standard for NC files, 7th edition.
  */
-import { BLOCK_HELP, FACE_NAMES, readRow } from "./dstv.js";
+import { FACE_NAMES, blockHelp, readHole, readMarking, readRow, splitCode } from "./dstv.js";
 
 /** Meaning of the ST lines, in file order. */
 const ST_HELP = [
@@ -46,18 +46,36 @@ const HOLE_TYPES = { g: "Threaded", l: "Left-hand threaded", s: "Countersunk" };
 const num = (v) => String(parseFloat(v.toFixed(2)));
 const at = (x, y) => `x ${num(x)}, y ${num(y)}`;
 
+/** The labels the standard gives for IN rows, which are always in German. */
+const INFO_LABELS = {
+  BESTELLER: "Customer",
+  OBJEKT: "Object",
+  PROJEKTLEITER: "Project manager",
+  STARTTERMIN: "Start date",
+  ENDTERMIN: "End date",
+  GRUNDANSTRICH: "First coat of paint",
+  DECKANSTRICH: "Final coat of paint",
+  ENTZUNDERUNG: "Blasting",
+  VERZINKUNG: "Galvanizing",
+  "GEZEICHNET VON": "Drawn by",
+  "GEZEICHNET AM": "Drawn on",
+  "GEPRÜFT VON": "Checked by",
+  "GEPRÜFT AM": "Checked on",
+};
+
 function faceName({ face, origin }) {
   const name = FACE_NAMES[face] ? `the ${FACE_NAMES[face].toLowerCase()}` : `face "${face}"`;
   if (origin === "row") return name;
   return `${name} (${origin === "above" ? "face from the row above" : "no face given"})`;
 }
 
-function holeHelp(row, on, hole) {
+function holeHelp(row, on, drawn) {
   const { nums, tags } = row;
   if (nums.length < 2) return null;
+  const hole = readHole(row);
   const type = tags[1];
   if (type === "m") {
-    return `Mark on ${on}, at ${at(nums[0], nums[1])}${hole ? "" : NOT_DRAWN}`;
+    return `Mark on ${on}, at ${at(nums[0], nums[1])}${hole && drawn ? "" : NOT_DRAWN}`;
   }
   if (!hole) return null;
   const kind = hole.slotted ? "slot" : "hole";
@@ -69,30 +87,31 @@ function holeHelp(row, on, hole) {
   if (hole.slotted) parts.push(`angle ${num(hole.slotAngle)}°`);
   parts.push(hole.depth ? `${num(hole.depth)} mm deep` : "right through");
   if (type === "s" && !hole.slotted && hole.slotAngle) parts.push(`countersink angle ${num(hole.slotAngle)}°`);
-  return parts.join(", ");
+  return parts.join(", ") + (drawn ? "" : NOT_DRAWN);
 }
 
 /** AK, IK, PU and KO rows are all points along a path. */
-function pointHelp(code, row, on, index, rows) {
+function pointHelp(code, row, on, index, rows, onFace) {
   const { nums, tags } = row;
   if (nums.length < 2) return null;
   const contour = code === "AK" || code === "IK";
+  const drawn = contour && onFace;
   const what = { AK: "Outer contour", IK: "Inner contour", PU: "Powder marking", KO: "Punch marking" }[code];
   const [x, y, radius = 0, ...weld] = nums;
   const parts = [`${what} ${contour ? "of" : "on"} ${on}, point ${index + 1} of ${rows.length}: ${at(x, y)}`];
-  if (radius) parts.push(`arc radius ${num(radius)} mm${contour ? " (drawn straight here)" : ""}`);
+  if (radius) parts.push(`arc radius ${num(radius)} mm${drawn ? " (drawn straight here)" : ""}`);
   if (contour && tags[1] === "t") parts.push("corner of a tangential notch");
   if (contour && tags[1] === "w") parts.push("corner of a notch with a drilled hole");
   for (let i = 0; i + 1 < weld.length; i += 2) {
     if (weld[i] || weld[i + 1]) parts.push(`welding preparation ${num(weld[i])}° over ${num(weld[i + 1])} mm`);
   }
-  return parts.join(", ") + (contour ? "" : NOT_DRAWN);
+  return parts.join(", ") + (drawn ? "" : NOT_DRAWN);
 }
 
-function markingHelp(marking, on) {
+function markingHelp(marking, on, drawn) {
   if (!marking) return null;
   return `Marking “${marking.text}” on ${on}, at ${at(marking.x, marking.y)}, `
-    + `${num(marking.size)} mm high, angle ${num(marking.angle)}°`;
+    + `${num(marking.size)} mm high, angle ${num(marking.angle)}°${drawn ? "" : NOT_DRAWN}`;
 }
 
 function cutHelp({ nums }) {
@@ -119,35 +138,64 @@ function bendHelp({ nums }) {
     + `${radius ? `, radius ${num(radius)} mm` : ""}${NOT_DRAWN}`;
 }
 
+function planeHelp({ nums }, plane, index) {
+  if (nums.length < 3 || index > 2) return null;
+  const what = ["Origin of", "Point on the x axis of", "Point on the y axis of"][index];
+  return `${what} extra plane ${plane}: ${at(nums[0], nums[1])}, z ${num(nums[2])}${NOT_DRAWN}`;
+}
+
+/** PR rows start with + for the outside of the section and - for a hollow in it. */
+function sectionHelp(text, index, rows) {
+  const sign = text[0];
+  const { nums } = readRow(text.replace(/^[+-]/, ""));
+  if (!"+-".includes(sign) || nums.length < 2) return null;
+  let first = index, last = index;
+  while (first > 0 && rows[first - 1].text[0] === sign) first--;
+  while (last < rows.length - 1 && rows[last + 1].text[0] === sign) last++;
+  return `${sign === "+" ? "Outer" : "Inner"} outline of the profile section, `
+    + `point ${index - first + 1} of ${last - first + 1}: y ${num(nums[0])}, z ${num(nums[1])}`
+    + `${nums[2] ? `, arc radius ${num(nums[2])} mm` : ""}${NOT_DRAWN}`;
+}
+
+function infoHelp(text) {
+  const [, label, value] = /^([^:]*?)\s*:\s*(.*)$/.exec(text) || [];
+  if (!label) return `Information: ${text}`;
+  return `${INFO_LABELS[label.toUpperCase()] || `Information “${label}”`}: ${value || "not filled in"}`;
+}
+
 /** Map of line index to its explanation; lines that cannot be explained are left out. */
 export function lineHelp(model) {
   const help = new Map();
   const put = (line, text) => { if (text) help.set(line, text); };
-  const holes = new Map(model.holes.map((h) => [h.line, h]));
-  const markings = new Map(model.markings.map((m) => [m.line, m]));
 
   model.lineMeta.forEach((meta, line) => {
-    if (meta?.kind === "block") put(line, BLOCK_HELP[meta.code]);
+    if (meta?.kind === "block") put(line, blockHelp(meta.code));
     if (meta?.field != null) {
       put(line, ST_HELP_BY_CODE[model.header.profileCode]?.[meta.field] || ST_HELP[meta.field]);
     }
   });
 
   model.blocks.forEach(({ code, rows }) => {
+    // rows of a numbered block lie on an extra plane, which has no face and is not drawn
+    const { base, plane } = splitCode(code);
+    const onFace = plane == null;
     // a row without a face is on the one above; the parser starts from the web front
     let face = { face: "v", origin: "none" };
     rows.forEach(({ idx, text }, i) => {
       const row = readRow(text);
       if (row.face) face = { face: row.face, origin: "row" };
       else if (face.origin === "row") face = { ...face, origin: "above" };
-      const on = faceName(face);
-      switch (code) {
-        case "BO": put(idx, holeHelp(row, on, holes.get(idx))); break;
-        case "AK": case "IK": case "PU": case "KO": put(idx, pointHelp(code, row, on, i, rows)); break;
-        case "SI": put(idx, markingHelp(markings.get(idx), on)); break;
+      const on = onFace ? faceName(face) : `extra plane ${plane}`;
+      switch (base) {
+        case "BO": put(idx, holeHelp(row, on, onFace)); break;
+        case "AK": case "IK": case "PU": case "KO": put(idx, pointHelp(base, row, on, i, rows, onFace)); break;
+        case "SI": put(idx, markingHelp(readMarking(text), on, onFace)); break;
         case "SC": put(idx, cutHelp(row)); break;
         case "TO": put(idx, toleranceHelp(row)); break;
         case "UE": put(idx, camberHelp(row, on)); break;
+        case "E": put(idx, planeHelp(row, plane, i)); break;
+        case "PR": put(idx, sectionHelp(text, i, rows)); break;
+        case "IN": put(idx, infoHelp(text)); break;
         case "KA": put(idx, bendHelp(row)); break;
         default:
       }

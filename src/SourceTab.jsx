@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { BLOCK_HELP, PALETTE as C } from "./dstv.js";
+import { blockHelp, PALETTE as C } from "./dstv.js";
 import { lineHelp } from "./lineHelp.js";
 
 export default function SourceTab({ model, filename, selected, onSelect }) {
@@ -60,9 +60,9 @@ export default function SourceTab({ model, filename, selected, onSelect }) {
 
       <div className="block-legend">
         {Object.keys(blockCounts).map((code) => (
-          <span key={code} className={`chip chip-${code}`} title={BLOCK_HELP[code] || "Block"}>
+          <span key={code} className={`chip chip-${code}`} title={blockHelp(code)}>
             <b>{code}</b> ×{blockCounts[code]}
-            <em>{BLOCK_HELP[code] || ""}</em>
+            <em>{blockHelp(code)}</em>
           </span>
         ))}
       </div>

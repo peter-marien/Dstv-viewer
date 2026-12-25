@@ -86,6 +86,13 @@ shown. `!` marks a file that opened with warnings.
 | `AK` | Outer contour | The sawn outline of each face — the preferred source of saw angles |
 | `IK` | Inner contour | Cut-outs, rendered as holes in the plate |
 | `SI` | Marking text | Text drawn flat on the outside of its face, listed in the sidebar |
+| `PU`, `KO`, `SC`, `TO`, `UE`, `KA` | Powder and punch marking, cut, tolerance, camber, bending | Explained in the Source tab, not drawn |
+| `PR`, `IN` | Custom profile section, order information | Explained in the Source tab, not drawn |
+| `E0`-`E9` | Extra plane, for geometry that lies on none of the faces | Explained in the Source tab, not drawn |
+| `B1`, `S1`, `A1`, `I1`, `P1`, `K1` | As `BO`, `SI`, `AK`, `IK`, `PU`, `KO`, but on extra plane 1 (0-9) | Explained in the Source tab, not drawn |
+
+`PR`, `IN` and the numbered codes are only read as a block when they start in the first
+column, outside the fixed fields of the `ST` header, since `B1` can also be a piece mark.
 
 Face codes are `v` (web front), `h` (web back), `o` (top flange), `u` (bottom
 flange). A face code appears on the first row of a block and is inherited by the

@@ -7,8 +7,9 @@ import { SAMPLE } from "../src/sample.js";
 const helpAt = (model, line) => lineHelp(model).get(line);
 /** The explanations of the rows of one block. */
 const helpOf = (code, ...rows) => {
-  const m = parseDSTV(["ST", code, ...rows, "EN"].join("\n"));
-  return rows.map((_r, i) => helpAt(m, i + 2));
+  // the empty BO closes the header, whose fields may look like a block code
+  const m = parseDSTV(["ST", "BO", code, ...rows, "EN"].join("\n"));
+  return rows.map((_r, i) => helpAt(m, i + 3));
 };
 
 test("ST lines and keywords carry their meaning", () => {
@@ -108,5 +109,33 @@ test("blocks that are not drawn", () => {
     "Bend along the line from x 25, y 0 to x 25, y 100, angle -90°, radius 15 mm (not drawn here)",
     "Bend along the line from x 225, y 0 to x 225, y 100, angle 90° (not drawn here)",
     undefined,
+  ]);
+});
+
+test("custom profile sections and information", () => {
+  assert.deepEqual(helpOf("PR", "  + 0.00 79.50 0.00", "  +48.00 79.50 5.00", "  - 90.00 20.00 0.00"), [
+    "Outer outline of the profile section, point 1 of 2: y 0, z 79.5 (not drawn here)",
+    "Outer outline of the profile section, point 2 of 2: y 48, z 79.5, arc radius 5 mm (not drawn here)",
+    "Inner outline of the profile section, point 1 of 1: y 90, z 20 (not drawn here)",
+  ]);
+  assert.deepEqual(helpOf("IN", "  BESTELLER : Steel: Ltd", "  LOS : 4", "  GEPRÜFT AM :", "  loose"), [
+    "Customer: Steel: Ltd", "Information “LOS”: 4", "Checked on: not filled in", "Information: loose",
+  ]);
+});
+
+test("extra planes", () => {
+  const m = parseDSTV(["ST", "  X", "BO", "E1", "  0.00 0.00 90.00", "  100.00 0.00 90.00",
+    "  0.00 151.00 41.00", "B1", "  1100.00u 53.00 18.00", "A1", "  1.00 2.00 5.00", "S1", "  100.00u 50.00 0.00 5 1/1/14", "EN"].join("\n"));
+  assert.deepEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => helpAt(m, i)), [
+    "Extra plane 1 - its origin and axes",
+    "Origin of extra plane 1: x 0, y 0, z 90 (not drawn here)",
+    "Point on the x axis of extra plane 1: x 100, y 0, z 90 (not drawn here)",
+    "Point on the y axis of extra plane 1: x 0, y 151, z 41 (not drawn here)",
+    "Holes - round and slotted, on extra plane 1",
+    "Round hole ⌀18 mm on extra plane 1, at x 1100, y 53, right through (not drawn here)",
+    "Outer contour - the sawn outline of a face, on extra plane 1",
+    "Outer contour of extra plane 1, point 1 of 1: x 1, y 2, arc radius 5 mm (not drawn here)",
+    "Marking text, on extra plane 1",
+    "Marking “1/1/14” on extra plane 1, at x 100, y 50, 5 mm high, angle 0° (not drawn here)",
   ]);
 });

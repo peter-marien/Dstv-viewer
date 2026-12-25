@@ -37,3 +37,23 @@ test("the sample still reads as before", () => {
     [["B-101", 1150, 210, 0, 10], ["sample", 1100, 60, 0, 30]]);
   assert.deepEqual(m.warnings, []);
 });
+
+test("blocks that are not drawn do not end up in the block above", () => {
+  const m = parseDSTV(["ST", "BO", "  v 100.00 50.00 18.00", "PR", "  + 0.00 79.50 0.00", "IN", "  BESTELLER : X",
+    "E1", "  0.00 0.00 90.00", "B1", "  1100.00u 53.00 18.00", "S1", "  100.00u 50.00 0.00 5 1/1", "EN"].join("\n"));
+  assert.deepEqual(m.blocks.map((b) => b.code), ["ST", "BO", "PR", "IN", "E1", "B1", "S1", "EN"]);
+  assert.equal(m.holes.length, 1);
+  assert.equal(m.markings.length, 0);
+});
+
+test("a piece mark or free text that looks like a numbered code is not a block", () => {
+  const lines = SAMPLE.split("\n");
+  lines[2] = "E1";
+  lines[4] = "B1";
+  lines.splice(21, 0, "  K1");
+  const m = parseDSTV(lines.join("\n"));
+  assert.equal(m.header.drawing, "E1");
+  assert.equal(m.header.piece, "B1");
+  assert.equal(m.header.profile, "IPE300");
+  assert.equal(m.holes.length, parseDSTV(SAMPLE).holes.length);
+});
