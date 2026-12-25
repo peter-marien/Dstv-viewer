@@ -42,13 +42,14 @@ function sweptSection(section, cuts, length) {
   return geo;
 }
 
-/** Slot outline centred on the origin, long axis along +X. */
-function slotShape(len, wid) {
-  const r = wid / 2;
-  const half = Math.max(0, (len - wid) / 2);
+/** Outline of a slot or rectangular hole centred on the origin, length along +X. */
+function slotShape({ slotTravel, slotHeight, diameter }) {
+  const r = diameter / 2, dx = slotTravel / 2, dy = slotHeight / 2;
+  const quarter = Math.PI / 2;
   const s = new THREE.Shape();
-  s.absarc(half, 0, r, -Math.PI / 2, Math.PI / 2, false);
-  s.absarc(-half, 0, r, Math.PI / 2, (3 * Math.PI) / 2, false);
+  [[dx, -dy], [dx, dy], [-dx, dy], [-dx, -dy]].forEach(([x, y], i) => {
+    s.absarc(x, y, r, (i - 1) * quarter, i * quarter, false);
+  });
   s.closePath();
   return s;
 }
@@ -348,7 +349,7 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
       let geo;
 
       if (hole.slotted) {
-        geo = new THREE.ExtrudeGeometry(slotShape(hole.totalLength, hole.slotWidth), {
+        geo = new THREE.ExtrudeGeometry(slotShape(hole), {
           depth: over, bevelEnabled: false, curveSegments: 24,
         });
         geo.translate(0, 0, -over / 2);
@@ -364,8 +365,8 @@ export default function Viewport({ model, selected, onSelect, view, showLabels, 
       // the geometry stays centred on the origin and the mesh carries the position,
       // so that the selection highlight scales the hole around its own centre
       const mesh = new THREE.Mesh(geo, holeMaterial(hole.slotted ? C.mill : C.punch));
-      if (onWeb) mesh.position.set(hole.x, hole.y, mid - W / 2);
-      else mesh.position.set(hole.x, mid, hole.y - W / 2);
+      if (onWeb) mesh.position.set(hole.centerX, hole.centerY, mid - W / 2);
+      else mesh.position.set(hole.centerX, mid, hole.centerY - W / 2);
       mesh.userData.holeId = hole.id;
       mesh.renderOrder = 2;
       s.root.add(mesh);

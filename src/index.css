@@ -70,9 +70,9 @@ body {
 .body.split { flex-direction: row; }
 
 .panel { width: 290px; flex: 0 0 290px; border-right: 1px solid var(--rule);
-  background: var(--paper); display: flex; flex-direction: column; overflow: hidden; }
+  background: var(--paper); display: flex; flex-direction: column; overflow-y: auto; }
 .panel section { padding: 14px 16px; border-bottom: 1px solid var(--rule); }
-.panel section.grow { flex: 1; min-height: 0; display: flex; flex-direction: column; border-bottom: 0; }
+.panel section.grow { flex: 1 0 220px; height: 220px; display: flex; flex-direction: column; border-bottom: 0; }
 .panel h2 { margin: 0 0 10px; font-family: "Barlow Condensed", sans-serif; font-size: 12px;
   font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--graph);
   display: flex; justify-content: space-between; align-items: center; }
@@ -202,7 +202,7 @@ body {
 .chip-BO b { color: var(--punch); }
 .chip-AK b, .chip-IK b { color: var(--mill); }
 
-.code { flex: 1; overflow: auto; font-family: "IBM Plex Mono", monospace;
+.code { position: relative; flex: 1; overflow: auto; font-family: "IBM Plex Mono", monospace;
   font-size: 12.5px; line-height: 1.65; padding: 10px 0 24px; }
 .line { display: flex; align-items: baseline; gap: 14px; padding: 0 18px; white-space: pre; }
 .ln { width: 44px; flex: 0 0 44px; text-align: right; color: #3d5e7d;
@@ -213,6 +213,13 @@ body {
 .is-block .src { color: var(--chalk); font-weight: 600; letter-spacing: .1em; }
 .b-BO .src { color: var(--punch); }
 .b-AK .src, .b-IK .src { color: var(--mill); }
+.has-tip:hover { background: rgba(143,166,188,.08); }
+.tip { display: none; position: absolute; z-index: 5; margin: -3px 18px 0 18px; padding: 2px 10px;
+  min-width: 180px; white-space: normal; font-weight: 400; letter-spacing: normal;
+  background: var(--paper); border: 1px solid var(--graph); color: var(--chalk);
+  box-shadow: 0 4px 14px rgba(0,0,0,.4); font-family: "Barlow", sans-serif; font-size: 12.5px;
+  pointer-events: none; user-select: none; }
+.has-tip:hover .tip { display: inline-block; }
 .is-hole { cursor: pointer; }
 .is-hole:hover { background: rgba(143,166,188,.08); }
 .is-selected { background: rgba(242,160,61,.16); box-shadow: inset 3px 0 0 var(--mill); }

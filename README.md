@@ -50,7 +50,9 @@ hole. Clicking a hole in the list selects it in the model.
 
 **Source tab** — the raw file with line numbers and colour-coded block keywords.
 Every `BO` data line is clickable: clicking it selects that hole, and selecting a
-hole anywhere in the app scrolls the source to its line.
+hole anywhere in the app scrolls the source to its line. Hovering a line
+explains it: the meaning of an `ST` field or block keyword, or a sentence describing the
+hole, contour point, marking, cut, bend, camber or tolerance on that line.
 
 ## Several files at once
 
@@ -84,6 +86,13 @@ shown. `!` marks a file that opened with warnings.
 | `AK` | Outer contour | The sawn outline of each face — the preferred source of saw angles |
 | `IK` | Inner contour | Cut-outs, rendered as holes in the plate |
 | `SI` | Marking text | Text drawn flat on the outside of its face, listed in the sidebar |
+| `PU`, `KO`, `SC`, `TO`, `UE`, `KA` | Powder and punch marking, cut, tolerance, camber, bending | Explained in the Source tab, not drawn |
+| `PR`, `IN` | Custom profile section, order information | Explained in the Source tab, not drawn |
+| `E0`-`E9` | Extra plane, for geometry that lies on none of the faces | Explained in the Source tab, not drawn |
+| `B1`, `S1`, `A1`, `I1`, `P1`, `K1` | As `BO`, `SI`, `AK`, `IK`, `PU`, `KO`, but on extra plane 1 (0-9) | Explained in the Source tab, not drawn |
+
+`PR`, `IN` and the numbered codes are only read as a block when they start in the first
+column, outside the fixed fields of the `ST` header, since `B1` can also be a piece mark.
 
 Face codes are `v` (web front), `h` (web back), `o` (top flange), `u` (bottom
 flange). A face code appears on the first row of a block and is inherited by the
@@ -112,15 +121,20 @@ radius. With contours it is built from one plate per face.
 
 ### Holes vs slotted holes
 
-A `BO` row is `face x y diameter depth slotTravel slotWidth slotAngle`. The row is
-treated as a **slot** when `slotTravel` is non-zero, with overall length
-`slotTravel + slotWidth` and width `slotWidth` (falling back to the diameter when
-that field is zero), rotated by `slotAngle` in the plane of the face. Post-processors
-disagree about whether `slotTravel` is centre-to-centre travel or overall length —
-this reads it as travel. If your files use the other convention, change
-`totalLength` in `src/dstv.js`.
+A `BO` row is `face x y diameter depth travel height angle`. The last three describe
+slots and rectangular holes the way the DSTV standard draws them (7th edition, page 10):
+as the outline around equal circles of the given diameter.
 
-Round holes render red, slots amber.
+- `x y` is the centre of the **first** circle, not the middle of the slot.
+- `travel` is the distance to the next circle, in the direction of `angle`.
+- `height` is the distance to the next row of circles, at right angles to that. It is
+  zero for a slot; anything else makes a rectangular hole with rounded corners.
+
+So the hole is `travel + diameter` long and `height + diameter` wide, and turns around
+the first circle. A program that writes the full slot width as `height` does not follow
+the standard, and its slots will show as rectangular holes.
+
+Round holes render red, slots and rectangular holes amber.
 
 ### Saw angles
 
@@ -187,6 +201,7 @@ src/
   Viewport.jsx    three.js scene, geometry build, picking
   SourceTab.jsx   raw file view
   dstv.js         parser and geometry helpers - no React, no three.js
+  lineHelp.js     explains each source line in words - no React
   section.js      cross-section per profile code, header saw cuts - no React, no three.js
   views.js        preset camera directions
   sample.js       built-in demo part
