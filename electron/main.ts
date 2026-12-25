@@ -253,6 +253,8 @@ function createWindow() {
     // The app draws its own header; the system only adds the window buttons.
     titleBarStyle: "hidden",
     ...windowColors(),
+    // the built app has its icon inside; run from the source, the window would show the one of Electron
+    ...(app.isPackaged ? {} : { icon: path.join(import.meta.dirname, "..", "build", "icon.ico") }),
     webPreferences: {
       preload: path.join(import.meta.dirname, "preload.cjs"),
       contextIsolation: true,
