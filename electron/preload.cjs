@@ -9,8 +9,8 @@ const subscribe = (channel) => (cb) => {
 };
 
 /**
- * Deliberately narrow surface: the renderer can ask for parts to be opened and
- * save a PNG, and nothing else. No fs, no path, no ipcRenderer leak. Every way of
+ * Deliberately narrow surface: the renderer can ask for parts to be opened,
+ * save a PNG and keep the settings, and nothing else. No fs, no path, no ipcRenderer leak. Every way of
  * opening parts answers through onFilesOpened.
  */
 contextBridge.exposeInMainWorld("dstv", {
@@ -33,6 +33,10 @@ contextBridge.exposeInMainWorld("dstv", {
   clearRecent: () => ipcRenderer.invoke("recent:clear"),
   onRecentChanged: subscribe("recent:changed"),
 
+  /** The settings: {theme: "system"|"light"|"dark"}. */
+  getSettings: () => ipcRenderer.invoke("settings:get"),
+  setTheme: (theme) => ipcRenderer.invoke("settings:set-theme", theme),
+
   /** Native save dialog for a PNG data URL. Resolves to the written path or null. */
   savePng: (dataUrl, suggestedName) =>
     ipcRenderer.invoke("file:save-png", { dataUrl, suggestedName }),
@@ -42,6 +46,6 @@ contextBridge.exposeInMainWorld("dstv", {
   /** Fired with {parts: [{key,path,name,text}], failed: [name], messages: [text]}. */
   onFilesOpened: subscribe("files:opened"),
 
-  /** Fired for menu commands the renderer owns (tabs, views, files, export). */
+  /** Fired for menu commands the renderer owns (tabs, views, files, export, settings). */
   onMenuAction: subscribe("menu:action"),
 });

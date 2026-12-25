@@ -36,6 +36,7 @@ const SHORTCUTS = [
     { input: "Double-click", does: "Show all holes, or go back" },
   ] },
   { title: "Window", items: [
+    { menu: "CmdOrCtrl+,", does: "Settings" },
     { menu: "F11", mac: "Ctrl+Cmd+F", does: "Full screen" },
     { menu: "CmdOrCtrl+M", does: "Minimise" },
     { mac: "Cmd+Alt+W", does: "Close the window" },

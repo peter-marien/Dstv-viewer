@@ -176,7 +176,7 @@ A reference suffix on a coordinate (`737.88u`) is ignored, text may contain
 spaces, and a marking that is only a number (`101`) is still read as text. Each
 marking is drawn flat on the outside of its face at its letter height, starting at
 `x y` and turned by `angle`, so it reads correctly when that face is viewed from
-outside the part. Markings render mint, powder marks (`PU`) blue and punch marks (`KO`) pink.
+outside the part. Markings render green, powder marks (`PU`) blue and punch marks (`KO`) pink.
 
 ## Known limits
 
@@ -199,7 +199,8 @@ electron/
   main.cjs        main process: window, menu, dialogs, file associations, argv
   parts.cjs       paths and folders to part contents - no Electron
   recent.cjs      the Open Recent list - no Electron
-  preload.cjs     contextBridge - open parts, recent list, save PNG, event subscriptions
+  settings.cjs    the settings file and the window colours per theme - no Electron
+  preload.cjs     contextBridge - open parts, recent list, settings, save PNG, event subscriptions
 src/
   main.jsx        React entry
   App.jsx         shell: tabs, sidebar, native wiring
@@ -207,7 +208,10 @@ src/
   PanelSection.jsx  a collapsible sidebar section
   ItemList.jsx    the items in a sidebar section, with show/hide buttons
   items.js        everything in the file, grouped for the sidebar - no React
-  IconBar.jsx     icons on the far left: open parts, open folder, the recent list, shortcuts
+  IconBar.jsx     icons on the far left: open parts, open folder, the recent list, shortcuts, settings
+  Settings.jsx    the settings screen
+  useTheme.js     the appearance setting: reads, stores and applies it
+  theme.js        the light and dark colours of the 3D view - no React
   shortcuts.js    every shortcut and what it does; a test checks it against the menu - no React
   files.js        the set of open files: reducer, sorting, filtering - no React
   Viewport.jsx    three.js scene, geometry build, picking
@@ -228,7 +232,7 @@ CLI or test harness directly.
 
 `contextIsolation` on, `nodeIntegration` off, `sandbox` on. The renderer reaches
 the filesystem only through the `window.dstv` bridge in `preload.cjs` — open
-dialogs, open dropped paths, the recent list, save a PNG, app info, and event
+dialogs, open dropped paths, the recent list, the settings, save a PNG, app info, and event
 subscriptions for opened files, recent list changes and menu commands; there is no `fs` or `ipcRenderer` on `window`. A CSP in `index.html` restricts script
 sources to the bundle. External links open in the system browser rather than in an
 Electron window.
@@ -248,7 +252,10 @@ Electron window.
 - **Export PNG** (`Ctrl/Cmd+E`) writes the current 3D view.
 - `Ctrl/Cmd+1` / `2` switch tabs; `Ctrl/Cmd+I`, `F`, `T`, `R` show the front
   left, front, top and right view. The other views have buttons above the model.
-- The keyboard icon at the bottom of the icon bar lists every shortcut and what it does.
+- The keyboard icon near the bottom of the icon bar lists every shortcut and what it does.
+- The gear icon below it, or `Ctrl/Cmd+,`, opens the settings. **Appearance** is light, dark or
+  system, which follows the operating system and is the default. It is kept in `settings.json`
+  in the app's user data folder, or in the browser's local storage without the Electron shell.
 
 ## Notes for packaging
 

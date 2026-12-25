@@ -1,7 +1,8 @@
 import React from "react";
-import { PALETTE as C } from "./dstv.js";
 
-const COLORS = { SI: C.mark, AK: C.steel, IK: C.steel, PU: C.powder, KO: C.dot };
+const COLORS = {
+  SI: "var(--mark)", AK: "var(--steel)", IK: "var(--steel)", PU: "var(--powder)", KO: "var(--dot)",
+};
 
 /** Shows or hides something in the model. */
 export function EyeButton({ hidden, what, onClick }) {
@@ -21,7 +22,7 @@ export function EyeButton({ hidden, what, onClick }) {
 export default function ItemList({ group, hidden, onHide, selected, onSelect }) {
   return group.items.map(({ line, label, detail, drawn, hole }) => {
     const off = hidden.has(line);
-    const color = hole ? (hole.slotted ? C.mill : C.punch) : drawn ? COLORS[group.id] : C.graph;
+    const color = hole ? (hole.slotted ? "var(--mill)" : "var(--punch)") : drawn ? COLORS[group.id] : "var(--graph)";
     const text = (
       <>
         <span className={hole ? "swatch" : "swatch square"} style={{ background: color }} />

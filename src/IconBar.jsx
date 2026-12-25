@@ -7,6 +7,7 @@ const ICONS = {
   file: <><path d="M12 2.5H5v15h5M12 2.5L16 6.5V9M12 2.5V6.5H16" /><path d="M14.5 11.5v6M11.5 14.5h6" /></>,
   folder: <path d="M2.5 16V4.5h5l2 2h7V9M2.5 16l2.5-7h13l-2.5 7z" />,
   keyboard: <><rect x="1.5" y="5" width="17" height="10.5" rx="1.5" /><path d="M4.8 8.2h.01M8.3 8.2h.01M11.8 8.2h.01M15.2 8.2h.01M6.5 12.5h7" /></>,
+  settings: <><circle cx="10" cy="10" r="2.6" /><path d="M8.6 2.5h2.8l.4 2.1 1.6.9 2-.7 1.4 2.4-1.6 1.4v1.8l1.6 1.4-1.4 2.4-2-.7-1.6.9-.4 2.1H8.6l-.4-2.1-1.6-.9-2 .7-1.4-2.4 1.6-1.4V8.6L3.2 7.2l1.4-2.4 2 .7 1.6-.9z" /></>,
   recent: <><circle cx="10" cy="10" r="7.3" /><path d="M10 5.5V10l3 2" /></>,
 };
 
@@ -102,13 +103,15 @@ function ShortcutsMenu({ isDesktop }) {
 }
 
 /** The icons on the far left. Folders and recent parts need the desktop shell. */
-export default function IconBar({ shell, onOpen }) {
+export default function IconBar({ shell, onOpen, settingsOpen, onSettings }) {
   return (
     <nav className="rail" aria-label="Tools">
       <IconButton icon="file" label="Open parts" className="primary" onClick={onOpen} />
       {shell && <IconButton icon="folder" label="Open folder" onClick={() => shell.openFolderDialog()} />}
       {shell && <RecentMenu shell={shell} />}
       <ShortcutsMenu isDesktop={Boolean(shell)} />
+      <IconButton icon="settings" label="Settings" className={settingsOpen ? "on" : ""}
+        aria-pressed={settingsOpen} onClick={onSettings} />
     </nav>
   );
 }

@@ -1,10 +1,11 @@
 "use strict";
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const { collectParts, pathsFromArgv } = require("./parts.cjs");
 const { createRecent } = require("./recent.cjs");
+const { createSettings, WINDOW_COLORS } = require("./settings.cjs");
 
 const isDev = process.argv.includes("--dev");
 const DEV_URL = "http://127.0.0.1:5173";
@@ -22,6 +23,8 @@ let queued = [];
 let queueTimer = null;
 /** @type {ReturnType<typeof createRecent>} */
 let recent;
+/** @type {ReturnType<typeof createSettings>} */
+let settings;
 
 /** Folders with more parts than this ask before opening. */
 const FOLDER_CONFIRM_ABOVE = 10;
@@ -152,6 +155,8 @@ function buildMenu() {
           click: send("export-png"),
         },
         { type: "separator" },
+        { label: "Settings…", accelerator: "CmdOrCtrl+,", click: send("settings") },
+        { type: "separator" },
         isMac ? { role: "close", accelerator: "Cmd+Alt+W" } : { role: "quit" },
       ],
     },
@@ -214,17 +219,34 @@ function buildMenu() {
 /*  Window                                                             */
 /* ------------------------------------------------------------------ */
 
+/** The colours around the page: before it is drawn, and behind the window buttons. */
+function windowColors() {
+  const c = WINDOW_COLORS[nativeTheme.shouldUseDarkColors ? "dark" : "light"];
+  return {
+    backgroundColor: c.background,
+    titleBarOverlay: { color: c.titleBar, symbolColor: c.symbols, height: 36 },
+  };
+}
+
+/** The theme changed, by the setting or by the system. */
+function applyWindowColors() {
+  if (!win) return;
+  const { backgroundColor, titleBarOverlay } = windowColors();
+  win.setBackgroundColor(backgroundColor);
+  // macOS draws its own window buttons
+  if (process.platform !== "darwin") win.setTitleBarOverlay(titleBarOverlay);
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1440,
     height: 900,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: "#0B1723",
     show: false,
     // The app draws its own header; the system only adds the window buttons.
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#122333", symbolColor: "#DDE8F2", height: 36 },
+    ...windowColors(),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -270,6 +292,12 @@ ipcMain.handle("recent:get", () => recent.list());
 ipcMain.handle("recent:open", (_e, p) => { if (recent.has(p)) return openPaths([p]); });
 ipcMain.handle("recent:clear", clearRecent);
 
+ipcMain.handle("settings:get", () => settings.get());
+ipcMain.handle("settings:set-theme", (_e, theme) => {
+  // the page follows through prefers-color-scheme, the window through "updated"
+  if (settings.setTheme(theme)) nativeTheme.themeSource = theme;
+});
+
 ipcMain.handle("file:save-png", async (_e, { dataUrl, suggestedName }) => {
   const res = await dialog.showSaveDialog(win, {
     title: "Export view as PNG",
@@ -311,6 +339,9 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     recent = createRecent(path.join(app.getPath("userData"), "recent.json"), recentChanged);
+    settings = createSettings(path.join(app.getPath("userData"), "settings.json"));
+    nativeTheme.themeSource = settings.get().theme;
+    nativeTheme.on("updated", applyWindowColors);
     buildMenu();
     createWindow();
     queuePaths(pathsFromArgv(process.argv, process.cwd()));
