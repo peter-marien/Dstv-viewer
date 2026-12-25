@@ -26,6 +26,12 @@ function profileDims(h) {
   }
 }
 
+function holeLabel(h) {
+  if (!h.slotted) return `⌀${h.diameter}`;
+  const size = `${h.totalLength.toFixed(0)}×${h.totalWidth.toFixed(0)}`;
+  return `${h.rectangular ? "rect" : "slot"} ${size} @ ${h.slotAngle}°`;
+}
+
 /** "a.nc1, b.nc1 and 3 more" */
 function nameList(names) {
   const shown = names.slice(0, 3).join(", ");
@@ -280,9 +286,7 @@ export default function App() {
                         onClick={() => setSelected(h.id === selected ? null : h.id)}>
                         <span className="swatch" style={{ background: h.slotted ? C.mill : C.punch }} />
                         <span className="hmain">
-                          {h.slotted
-                            ? `⌀${h.slotWidth} slot ${h.totalLength.toFixed(0)} @ ${h.slotAngle}°`
-                            : `⌀${h.diameter}`}
+                          {holeLabel(h)}
                         </span>
                         <span className="hpos">{FACE_NAMES[h.face] || h.face} · x{h.x.toFixed(0)} y{h.y.toFixed(0)}</span>
                       </button>
@@ -313,10 +317,10 @@ export default function App() {
 
                 {isDstv && sel && (
                   <div className="overlay-br">
-                    <b style={{ color: sel.slotted ? C.mill : C.punch }}>{sel.slotted ? "Slotted hole" : "Round hole"}</b>
+                    <b style={{ color: sel.slotted ? C.mill : C.punch }}>{sel.rectangular ? "Rectangular hole" : sel.slotted ? "Slotted hole" : "Round hole"}</b>
                     <span>{FACE_NAMES[sel.face] || sel.face}</span>
                     <span>x {sel.x.toFixed(1)} · y {sel.y.toFixed(1)}</span>
-                    <span>⌀ {sel.diameter.toFixed(1)}{sel.slotted ? ` · length ${sel.totalLength.toFixed(1)} · ${sel.slotAngle}°` : ""}</span>
+                    <span>⌀ {sel.diameter.toFixed(1)}{sel.slotted ? ` · ${sel.totalLength.toFixed(1)} × ${sel.totalWidth.toFixed(1)} · ${sel.slotAngle}°` : ""}</span>
                     <span className="muted">line {sel.line + 1}</span>
                   </div>
                 )}

@@ -78,12 +78,15 @@ function holeHelp(row, on, drawn) {
     return `Mark on ${on}, at ${at(nums[0], nums[1])}${hole && drawn ? "" : NOT_DRAWN}`;
   }
   if (!hole) return null;
-  const kind = hole.slotted ? "slot" : "hole";
-  const name = HOLE_TYPES[type] ? `${HOLE_TYPES[type]} ${kind}` : hole.slotted ? "Slot" : "Round hole";
+  const kind = hole.rectangular ? "rectangular hole" : hole.slotted ? "slot" : "hole";
+  const name = HOLE_TYPES[type] ? `${HOLE_TYPES[type]} ${kind}`
+    : hole.slotted ? kind[0].toUpperCase() + kind.slice(1) : "Round hole";
   const size = hole.slotted
-    ? `${num(hole.totalLength)} × ${num(hole.slotWidth)} mm`
+    ? `${num(hole.totalLength)} × ${num(hole.totalWidth)} mm`
     : `⌀${num(hole.diameter)} mm`;
-  const parts = [`${name} ${size} on ${on}`, `at ${at(hole.x, hole.y)}`];
+  // the position in the file is the first circle, not the middle of the slot
+  const first = hole.rectangular ? "first corner at" : hole.slotted ? "first end at" : "at";
+  const parts = [`${name} ${size} on ${on}`, `${first} ${at(hole.x, hole.y)}`];
   if (hole.slotted) parts.push(`angle ${num(hole.slotAngle)}°`);
   parts.push(hole.depth ? `${num(hole.depth)} mm deep` : "right through");
   if (type === "s" && !hole.slotted && hole.slotAngle) parts.push(`countersink angle ${num(hole.slotAngle)}°`);

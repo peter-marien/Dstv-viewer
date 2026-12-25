@@ -98,15 +98,26 @@ export function readRow(text) {
   return { face, nums, tags };
 }
 
-/** The hole on a BO row, or null when the row has no diameter. */
+/**
+ * The hole on a BO row, or null when the row has no diameter.
+ *
+ * A slot or rectangular hole is the outline around equal circles. x and y are the
+ * centre of the first one, slotTravel the distance to the next along the angle and
+ * slotHeight the distance at right angles to that (0 for a slot).
+ */
 export function readHole({ nums }) {
-  const [x = 0, y = 0, diameter = 0, depth = 0, slotTravel = 0, slotWidth = 0, slotAngle = 0] = nums;
+  const [x = 0, y = 0, diameter = 0, depth = 0, slotTravel = 0, slotHeight = 0, slotAngle = 0] = nums;
   if (!diameter) return null;
-  const width = slotWidth > 0 ? slotWidth : diameter;
-  const slotted = slotTravel > 0;
+  const b = Math.max(0, slotTravel), h = Math.max(0, slotHeight);
+  const a = (slotAngle * Math.PI) / 180;
   return {
-    x, y, diameter, depth, slotTravel, slotWidth: width, slotAngle, slotted,
-    totalLength: slotted ? slotTravel + width : diameter,
+    x, y, diameter, depth, slotTravel: b, slotHeight: h, slotAngle,
+    slotted: b > 0 || h > 0,
+    rectangular: b > 0 && h > 0,
+    totalLength: b + diameter,
+    totalWidth: h + diameter,
+    centerX: x + (b * Math.cos(a) - h * Math.sin(a)) / 2,
+    centerY: y + (b * Math.sin(a) + h * Math.cos(a)) / 2,
   };
 }
 

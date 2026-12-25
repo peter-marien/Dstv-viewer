@@ -59,14 +59,16 @@ test("every line of the sample is explained", () => {
 test("holes", () => {
   assert.deepEqual(helpOf("BO",
     "  v 340.00 150.00 22.00 0.00 0.00 0.00 0.00",
-    "  1200.00 150.00 26.00 0.00 60.00 26.00 0.00",
+    "  1200.00 150.00 26.00 0.00 60.00 0.00 0.00",
+    "  v 1050.00 80.00 10.00 0.00l 40.00 20.00 10.00",
     "  o 100.00u 100.00g 18.00 12.00",
     "  v 100.00u100.00s18.0 8.0 0.0 0.0 90.0",
     "  u 10.00 20.00m 0.00 0.00",
     "  v 10.00 20.00 0.00",
   ), [
     "Round hole ⌀22 mm on the web front, at x 340, y 150, right through",
-    "Slot 86 × 26 mm on the web front (face from the row above), at x 1200, y 150, angle 0°, right through",
+    "Slot 86 × 26 mm on the web front (face from the row above), first end at x 1200, y 150, angle 0°, right through",
+    "Rectangular hole 50 × 30 mm on the web front, first corner at x 1050, y 80, angle 10°, right through",
     "Threaded hole ⌀18 mm on the top flange, at x 100, y 100, 12 mm deep",
     "Countersunk hole ⌀18 mm on the web front, at x 100, y 100, 8 mm deep, countersink angle 90°",
     "Mark on the bottom flange, at x 10, y 20 (not drawn here)",

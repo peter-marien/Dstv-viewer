@@ -121,15 +121,20 @@ radius. With contours it is built from one plate per face.
 
 ### Holes vs slotted holes
 
-A `BO` row is `face x y diameter depth slotTravel slotWidth slotAngle`. The row is
-treated as a **slot** when `slotTravel` is non-zero, with overall length
-`slotTravel + slotWidth` and width `slotWidth` (falling back to the diameter when
-that field is zero), rotated by `slotAngle` in the plane of the face. Post-processors
-disagree about whether `slotTravel` is centre-to-centre travel or overall length —
-this reads it as travel. If your files use the other convention, change
-`totalLength` in `src/dstv.js`.
+A `BO` row is `face x y diameter depth travel height angle`. The last three describe
+slots and rectangular holes the way the DSTV standard draws them (7th edition, page 10):
+as the outline around equal circles of the given diameter.
 
-Round holes render red, slots amber.
+- `x y` is the centre of the **first** circle, not the middle of the slot.
+- `travel` is the distance to the next circle, in the direction of `angle`.
+- `height` is the distance to the next row of circles, at right angles to that. It is
+  zero for a slot; anything else makes a rectangular hole with rounded corners.
+
+So the hole is `travel + diameter` long and `height + diameter` wide, and turns around
+the first circle. A program that writes the full slot width as `height` does not follow
+the standard, and its slots will show as rectangular holes.
+
+Round holes render red, slots and rectangular holes amber.
 
 ### Saw angles
 

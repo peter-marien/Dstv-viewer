@@ -11,10 +11,23 @@ const pick = (o, ...keys) => keys.map((k) => o[k]);
 test("holes read the same with letters or spaces between the values", () => {
   const spaced = block("BO", "  v 100.00u 120.00s 18.00 12.00", "  v 100.00 120.00 26.00 0.00 l 60.00 26.00 45.00").holes;
   const compact = block("BO", "  v100.00u120.00s18.00 12.00", "  v100.00 120.00 26.00 0.00l60.00 26.00 45.00").holes;
-  const values = (h) => pick(h, "face", "x", "y", "diameter", "depth", "slotTravel", "slotWidth", "slotAngle");
+  const values = (h) => pick(h, "face", "x", "y", "diameter", "depth", "slotTravel", "slotHeight", "slotAngle");
   assert.deepEqual(spaced.map(values), compact.map(values));
-  assert.deepEqual(values(compact[0]), ["v", 100, 120, 18, 12, 0, 18, 0]);
+  assert.deepEqual(values(compact[0]), ["v", 100, 120, 18, 12, 0, 0, 0]);
   assert.deepEqual(values(compact[1]), ["v", 100, 120, 26, 0, 60, 26, 45]);
+});
+
+test("slots and rectangular holes start at their first circle", () => {
+  const { holes } = block("BO", "  v 100.00 50.00 20.00 0.00l 60.00 0.00 0.00", "  v 100.00 50.00 20.00 0.00l 60.00 0.00 90.00",
+    "  v 100.00 50.00 20.00 0.00l 60.00 40.00 0.00", "  v 100.00 50.00 20.00 0.00l 60.00 40.00 90.00", "  v 100.00 50.00 20.00");
+  const values = (h) => [h.slotted, h.rectangular, h.totalLength, h.totalWidth, Math.round(h.centerX), Math.round(h.centerY)];
+  assert.deepEqual(holes.map(values), [
+    [true, false, 80, 20, 130, 50],
+    [true, false, 80, 20, 100, 80],
+    [true, true, 80, 60, 130, 70],
+    [true, true, 80, 60, 80, 80],
+    [false, false, 20, 20, 100, 50],
+  ]);
 });
 
 test("a contour in compact notation keeps its points and face", () => {
