@@ -64,7 +64,7 @@ hole, contour point, marking, cut, bend, camber or tolerance on that line.
 ## Several files at once
 
 Open several files from the dialog, by dropping them on the window, from the command
-line or from the file manager. **Open folder** (the arrow beside **Open parts**, or
+line or from the file manager. **Open folder** (in the icon bar on the left, or
 `Ctrl/Cmd+Shift+O`), or dropping a folder, opens every `.nc1`, `.nc` and `.dstv` file
 directly in it; subfolders are not searched. A folder with more than 10 parts asks
 first.
@@ -207,7 +207,7 @@ src/
   PanelSection.jsx  a collapsible sidebar section
   ItemList.jsx    the items in a sidebar section, with show/hide buttons
   items.js        everything in the file, grouped for the sidebar - no React
-  OpenMenu.jsx    dropdown with Open folder and the recent list
+  IconBar.jsx     icons on the far left: open parts, open folder, the recent list
   files.js        the set of open files: reducer, sorting, filtering - no React
   Viewport.jsx    three.js scene, geometry build, picking
   SourceTab.jsx   raw file view
@@ -241,7 +241,8 @@ Electron window.
   so double-clicking a part opens it.
 - Paths passed on the command line open on launch; a second launch hands its
   files to the running instance instead of opening a second window.
-- The last 10 files and folders appear in the dropdown beside **Open parts**. A folder is one entry. The list is kept in `recent.json` in
+- The last 10 files and folders appear under the clock icon in the icon bar, below
+  **Open parts** and **Open folder**. A folder is one entry. The list is kept in `recent.json` in
   the app's user data folder; an entry that no longer exists is removed when clicked.
 - **Export PNG** (`Ctrl/Cmd+E`) writes the current 3D view.
 - `Ctrl/Cmd+1` / `2` switch tabs; `Ctrl/Cmd+I`, `F`, `T`, `R` show the front
